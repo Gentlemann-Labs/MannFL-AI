@@ -1,26 +1,35 @@
-"""Local-only HTTP bridge prototype. No FL Studio or AI integration yet."""
+"""Local-only HTTP companion bridge with optional OpenAI chat."""
 import argparse
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-MAX_BODY = 16 * 1024
-MAX_TEXT = 2000
+from .ai import AIConfigurationError, AIProviderError, generate_reply
+from .ai import get_client, get_model
+
+MAX_BODY = 24 * 1024
+MAX_TEXT = 4000
+MAX_HISTORY = 12
 WEB = Path(__file__).parent / "web" / "index.html"
+SESSIONS = {}
 
 
 def context():
+    import os
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "application": "MannFL AI",
         "bridge_status": "running",
+        "ai_provider": "openai",
+        "ai_configured": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
+        "model": get_model(),
         "daw": {"name": "FL Studio", "connection_status": "not_connected"},
         "project": None,
         "capabilities": {
+            "ai_chat": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
             "project_reading": False,
             "midi_generation": False,
-            "ai_provider": False,
             "project_modification": False,
         },
     }
@@ -37,11 +46,14 @@ def validate_message(payload):
         raise ValueError("Message cannot be empty.")
     if len(message) > MAX_TEXT:
         raise ValueError(f"Message must be {MAX_TEXT} characters or fewer.")
-    return message
+    session_id = payload.get("session_id", "default")
+    if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 100:
+        raise ValueError("Invalid session_id.")
+    return message, session_id.strip()
 
 
-class Handler(BaseHTTPRequestHandler):
-    server_version = "MannFLAI-Bridge/0.1"
+class Handler(__import__("http.server", fromlist=["BaseHTTPRequestHandler"]).BaseHTTPRequestHandler):
+    server_version = "MannFLAI-Bridge/0.2"
 
     def send_json(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -67,9 +79,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         elif path == "/health":
-            self.send_json(200, {
-                "status": "ok", "application": "MannFL AI", "bridge_version": "0.1.0"
-            })
+            self.send_json(200, {"status": "ok", "application": "MannFL AI", "bridge_version": "0.2.0"})
         elif path == "/api/v1/context":
             self.send_json(200, context())
         else:
@@ -92,15 +102,25 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             payload = json.loads(self.rfile.read(size).decode("utf-8"))
-            message = validate_message(payload)
+            message, session_id = validate_message(payload)
         except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
             self.send_json(400, {"error": str(exc)})
             return
-        self.send_json(200, {
-            "status": "received",
-            "message": message,
-            "reply": "MannFL AI received your message. AI responses are not enabled in this prototype."
-        })
+
+        history = SESSIONS.setdefault(session_id, [])
+        candidate_history = history + [{"role": "user", "content": message}]
+        try:
+            answer = generate_reply(candidate_history[-MAX_HISTORY:])
+        except AIConfigurationError as exc:
+            self.send_json(503, {"error": str(exc), "code": "ai_not_configured"})
+            return
+        except AIProviderError as exc:
+            self.send_json(502, {"error": str(exc), "code": "ai_provider_error"})
+            return
+
+        history.extend([{"role": "user", "content": message}, {"role": "assistant", "content": answer}])
+        SESSIONS[session_id] = history[-MAX_HISTORY:]
+        self.send_json(200, {"status": "ok", "reply": answer, "model": get_model()})
 
     def log_message(self, fmt, *args):
         print("[MannFL AI] " + fmt % args)
