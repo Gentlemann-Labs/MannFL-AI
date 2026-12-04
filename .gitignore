@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Music project data — do not commit private or copyrighted sessions
+*.flp
+*.wav
+*.mp3
+*.aiff
+*.aif
+*.mid
+*.midi
+*.fst
+*.zip
