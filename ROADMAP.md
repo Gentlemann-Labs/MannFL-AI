@@ -1,56 +1,46 @@
 # Roadmap
 
-This roadmap describes intended work, not guaranteed delivery dates.
+## 0.3.1 — Local AI runtime
+- [x] Remove OpenAI SDK and cloud API dependency.
+- [x] Add local Ollama chat adapter over loopback HTTP.
+- [x] Use configurable local model (default `qwen3:4b`).
+- [x] Report local runtime/model availability distinctly.
+- [ ] Add UI model picker and runtime health check.
+- [ ] Add friendly model-download/setup wizard.
 
-## Phase 1 — FL Studio script discovery test
+## 0.4 — Windows floating desktop sidebar
+- [x] Initial desktop webview launcher.
+- [ ] Installer, tray controls, always-on-top and window positioning.
+- [ ] Graceful runtime startup/shutdown and Ollama health indicator.
 
-- [x] Add a minimal user controller script.
-- [x] Document manual installation and rollback.
-- [ ] Validate on multiple FL Studio 2026 installations.
-- [ ] Collect script-output diagnostics from community testers.
+## 0.5 — FL Studio connection and read-only context
+- [ ] Verified local handshake and capability manifest.
+- [ ] Read supported transport, tempo, time-signature, channel and Playlist metadata.
+- [ ] Show source and freshness of every context field.
 
-**Exit criteria:** users can follow the instructions and confirm whether FL Studio discovers and initialises the script.
+## 0.6 — MIDI and music intelligence
+- [ ] MIDI parse/generate/export and preview.
+- [ ] Chord, scale, rhythm and phrase analysis.
+- [ ] Verified MIDI write-back.
 
-## Phase 2 — Local companion bridge
+## 0.7 — Sound and plugin control
+- [ ] Native instrument/effect adapters.
+- [ ] Plugin parameter discovery and read/write where exposed.
+- [ ] Third-party adapters tested individually.
 
-- [ ] Create a standalone Windows companion app.
-- [ ] Add health check and structured local messages.
-- [ ] Define a versioned project-context schema.
-- [ ] Keep all connections bound to localhost.
-- [ ] Document how users start and stop the bridge.
+## 0.8 — Playlist, automation and mixing
+- [ ] Song-section/bar map.
+- [ ] Supported Playlist clip operations.
+- [ ] Supported automation and mixer operations.
+- [ ] Preview, approval, execution and state verification.
 
-**Exit criteria:** companion app runs locally and safely exchanges test messages without changing a project.
+## 1.0 — AI co-producer beta
+- [ ] End-to-end planning and verified execution.
+- [ ] User-configurable approval policy.
+- [ ] Action logs, snapshots and recovery workflow.
 
-## Phase 3 — Read-only project intelligence
-
-- [ ] Investigate supported FL Studio project interchange and scripting options.
-- [ ] Add user-selected project-file inspection where technically supported.
-- [ ] Extract safe metadata such as tempo, time signature, track names, and pattern references when available.
-- [ ] Add explicit project-file selection and privacy notice.
-- [ ] Build tests using synthetic/demo projects.
-
-**Exit criteria:** assistant can explain a supported project snapshot without editing it.
-
-## Phase 4 — Music and MIDI intelligence
-
-- [ ] MIDI parsing and generation.
-- [ ] Key/scale and chord suggestions with confidence/uncertainty.
-- [ ] Rhythm and arrangement summaries.
-- [ ] Optional audio analysis of user-selected exports.
-- [ ] Export generated MIDI for user review.
-
-## Phase 5 — AI assistant
-
-- [ ] Provider abstraction.
-- [ ] Optional OpenAI API integration.
-- [ ] Tool/function layer with typed inputs and outputs.
-- [ ] Local configuration and API-key handling.
-- [ ] Clear disclosure of what information is sent to an external provider.
-
-## Phase 6 — Producer-approved DAW actions
-
-- [ ] Preview proposed changes before applying.
-- [ ] Undo/rollback strategy.
-- [ ] Explicit confirmation for every project-changing action.
-- [ ] Compatibility tests across supported FL Studio versions.
-- [ ] Community beta and accessibility improvements.
+## Product principles
+- Local-first inference by default; no cloud inference unless separately and explicitly opted into in a future release.
+- No silent edits or arbitrary model-generated code execution.
+- Capability discovery before DAW actions.
+- No claim of success without verification from FL Studio.

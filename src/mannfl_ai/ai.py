@@ -1,65 +1,72 @@
-"""OpenAI provider adapter for MannFL AI."""
+"""Local Ollama model adapter. No cloud API or API key is used."""
 from __future__ import annotations
 
+import json
 import os
-from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+OLLAMA_URL = os.environ.get("MANNFL_AI_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+DEFAULT_MODEL = os.environ.get("MANNFL_AI_MODEL", "qwen3:4b").strip() or "qwen3:4b"
 
 SYSTEM_INSTRUCTIONS = """You are MannFL AI, a practical AI co-producer for music creators.
-Help with songwriting, arrangement, sound design, mixing, music theory, and FL Studio workflows.
-Be clear and actionable. Do not claim to see or control the user's FL Studio project.
-The current prototype has no DAW connection and cannot execute project changes.
-When giving production instructions, explain steps in a way a beginner can follow."""
+Help with songwriting, arrangement, MIDI concepts, sound design, mixing, music theory,
+and FL Studio workflows. Be clear and actionable.
+Never claim to see or control the user's FL Studio project unless verified context is supplied.
+The current prototype has no live DAW connection and cannot execute project changes.
+Treat requested DAW operations as plans only; never claim an action was executed.
+Explain production steps in a beginner-friendly way."""
 
 
 class AIConfigurationError(Exception):
-    """The OpenAI provider is not configured."""
+    """Local model runtime is not configured or reachable."""
 
 
 class AIProviderError(Exception):
-    """The provider could not complete the request."""
-
-
-def get_client():
-    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
-    if not api_key:
-        raise AIConfigurationError(
-            "OPENAI_API_KEY is not configured. Add it to your Windows user environment variables."
-        )
-    try:
-        from openai import OpenAI
-    except ImportError as exc:
-        raise AIConfigurationError(
-            "The OpenAI Python package is missing. Run: py -m pip install -e ."
-        ) from exc
-    return OpenAI(api_key=api_key)
+    """The local model could not complete the request."""
 
 
 def get_model() -> str:
-    return os.environ.get("MANNFL_AI_MODEL", "gpt-5-mini").strip() or "gpt-5-mini"
+    return DEFAULT_MODEL
 
 
 def generate_reply(history: list[dict[str, str]]) -> str:
-    """Generate an answer using the Responses API; API key stays server-side."""
-    client = get_client()
+    """Generate a reply through the local Ollama HTTP service."""
+    messages = [{"role": "system", "content": SYSTEM_INSTRUCTIONS}]
+    messages.extend(
+        {"role": item["role"], "content": item["content"]}
+        for item in history
+        if item.get("role") in {"user", "assistant"} and isinstance(item.get("content"), str)
+    )
+    payload = json.dumps({
+        "model": get_model(),
+        "messages": messages,
+        "stream": False,
+        "options": {"temperature": 0.7},
+    }).encode("utf-8")
+    request = Request(
+        f"{OLLAMA_URL}/api/chat",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
     try:
-        response = client.responses.create(
-            model=get_model(),
-            instructions=SYSTEM_INSTRUCTIONS,
-            input=history,
-        )
-        answer = (response.output_text or "").strip()
-        if not answer:
-            raise AIProviderError("The AI provider returned an empty response. Please try again.")
-        return answer
-    except AIConfigurationError:
-        raise
-    except Exception as exc:
-        # Avoid returning request headers, credentials, or raw SDK internals to the browser.
-        status = getattr(exc, "status_code", None)
-        if status == 401:
-            raise AIProviderError("OpenAI rejected the API key. Check that the key is correct and active.") from None
-        if status == 429:
-            raise AIProviderError("OpenAI rate limit or API billing/quota issue. Check your API usage and billing settings.") from None
-        if status in (500, 502, 503, 504):
-            raise AIProviderError("OpenAI is temporarily unavailable. Please try again shortly.") from None
-        raise AIProviderError("The OpenAI request failed. Check your internet connection, model setting, and API project access.") from None
+        with urlopen(request, timeout=300) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        if exc.code == 404:
+            raise AIConfigurationError(
+                f"Local model '{get_model()}' is not installed. Run: ollama pull {get_model()}"
+            ) from None
+        raise AIProviderError(f"Ollama returned HTTP {exc.code}. Check the local Ollama service.") from None
+    except (URLError, TimeoutError):
+        raise AIConfigurationError(
+            "Cannot reach Ollama at 127.0.0.1:11434. Install and start Ollama, then try again."
+        ) from None
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise AIProviderError("Ollama returned an invalid response.") from None
+
+    answer = result.get("message", {}).get("content", "").strip()
+    if not answer:
+        raise AIProviderError("The local model returned an empty response. Please try again.")
+    return answer

@@ -1,105 +1,69 @@
 # MannFL AI
 
-**An open-source AI music-production companion for FL Studio and music creators.**
+**A local-first AI co-producer for FL Studio, built under Gentlemann Labs.**
 
-Built under **Gentlemann Labs**.
+MannFL AI runs its language model locally on your Windows PC using Ollama. It does not require an OpenAI API key, cloud inference account, or per-message API payment.
 
-MannFL AI explores practical ways to connect AI assistance with a digital audio workstation (DAW): project-aware guidance, MIDI workflows, music analysis, and producer-friendly tools.
+> **Status: early prototype.** Local Ollama chat and the companion interface are the current focus. The desktop shell is a separate floating window, not a docked FL Studio panel. Live project reading, MIDI write-back, Playlist editing, automation and plugin control are future milestones and are not yet implemented.
 
-> **Project status: early prototype / experimental.** The repository currently contains documentation and a Phase 1 FL Studio controller-script discovery test. Full project parsing, AI chat, MIDI generation, and write-back are planned—not implemented yet.
+## Local AI setup (Windows)
 
-## Why this project?
+1. Install Ollama for Windows: https://ollama.com/download/windows
+2. Open Command Prompt and download the starter model:
 
-Music software is powerful, but learning production can be difficult. Producers often need to move between tutorials, documentation, plugins, MIDI editors, and troubleshooting tools.
-
-Our goal is to make an assistant that can help answer questions in context:
-
-- Explain the active production workflow and FL Studio concepts.
-- Help reason about melodies, chords, rhythms, arrangement, and sound design.
-- Analyse MIDI and exported audio when the user chooses to provide them.
-- Suggest patterns and variations, with the producer approving changes.
-- Keep the producer in control: no silent edits, destructive actions, or surprise uploads.
-
-## Current capabilities
-
-- [x] Initial architecture and contribution documentation.
-- [x] Phase 1 custom FL Studio MIDI-controller script for discovery/load testing.
-- [ ] Local companion application and project-context bridge.
-- [ ] Read-only project analysis.
-- [ ] MIDI import/export and pattern-generation tools.
-- [ ] Optional OpenAI-powered assistant.
-- [ ] Producer-approved actions inside the DAW.
-
-See [ROADMAP.md](ROADMAP.md) for milestones.
-
-## Quick start: Phase 1 FL Studio script
-
-**Requirements:** Windows and FL Studio with its MIDI Controller scripting support. This is a script-discovery test, not a full AI integration.
-
-1. Download or clone this repository.
-2. Find your FL Studio user data directory from **Options → File settings**.
-3. Copy `integrations/fl-studio/MannFLAI` into the `Settings/Hardware` directory inside that user data folder.
-4. The resulting path should look like:
-
-   ```text
-   <FL Studio user data>/Settings/Hardware/MannFLAI/device_MannFLAI.py
+   ```powershell
+   ollama pull qwen3:4b
    ```
 
-5. Restart FL Studio.
-6. Open **Options → MIDI settings**.
-7. Select an available MIDI input and inspect its **Controller type** list for `MannFL AI (Phase 1 Test) (user)`.
-8. Select it only if you intend to use this test script for that input. Record the existing controller selection first so you can restore it.
-9. Open **View → Script output** and check whether the script initialises.
+3. Test it:
 
-If you do not have a MIDI input device, do not create a fake device or change unrelated settings. The next milestone will provide a separate local companion bridge.
+   ```powershell
+   ollama run qwen3:4b
+   ```
 
-### What this test does
+4. From the MannFL AI repository root:
 
-It verifies that FL Studio can discover and initialise a user controller script. It does **not** read project tracks, inspect plugins, connect to an AI model, generate MIDI, or modify a song.
+   ```powershell
+   py -m pip install -e ".[desktop]"
+   py -m mannfl_ai.desktop
+   ```
 
-The script runs inside FL Studio's embedded scripting environment. Your separately installed Python is intended for the future companion application, not this initial controller script.
+The app connects to Ollama at `http://127.0.0.1:11434`. Ollama must be running while MannFL AI is in use. The first model download requires internet; subsequent inference can run offline.
 
-## Planned architecture
+Default model: `qwen3:4b`. Change it by setting the Windows user environment variable `MANNFL_AI_MODEL` to another model downloaded locally.
 
-```text
-FL Studio
-   │
-   │ supported controller / MIDI / file workflows
-   ▼
-Local companion bridge
-   │
-   ├── Project-context adapter
-   ├── MIDI and audio analysis
-   ├── Producer approval layer
-   └── Optional AI provider
-           │
-           ▼
-     Assistant interface
-```
+## Cost and privacy
 
-The exact integration boundary will be validated against the FL Studio version and official Image-Line documentation. We will not assume the controller scripting API exposes the complete internal project model.
+- No OpenAI API, API key, cloud inference, or token billing.
+- Ollama and the selected model run on your computer.
+- Model downloads use disk space and require internet initially.
+- Local inference uses your CPU/GPU, memory and electricity.
+- Keep Ollama and MannFL AI bound to localhost unless you intentionally configure a secure network setup.
 
-## Privacy and safety principles
+## Current status
 
-- Local-first by default.
-- No project, audio, MIDI, or personal data is uploaded without an explicit user action.
-- API keys must be stored outside source control (for example, environment variables or a local ignored `.env` file).
-- Read-only analysis comes before project write-back.
-- Any future action that changes a project must be previewable and require producer approval.
-- Never run downloaded scripts or plugins without reviewing their source.
+- [x] Local Python companion bridge.
+- [x] Local Ollama chat adapter (no cloud provider dependency).
+- [x] Optional Windows desktop webview shell.
+- [ ] FL Studio connection and capability discovery.
+- [ ] Read-only project and Playlist context.
+- [ ] MIDI generation and verified write-back.
+- [ ] Supported native instrument/effect controls.
+- [ ] Playlist, automation and mixer execution.
 
-See [SECURITY.md](SECURITY.md).
+## Product direction
 
-## Contributing
+MannFL AI is intended to become an AI co-producer that can assist with MIDI, sound selection/design, supported plugin controls, Playlist arrangement, automation and mixing. These are product goals, not claims about current functionality. Each operation must be validated against the actual FL Studio interface and tested.
 
-Music producers, musicians, audio engineers, Python developers, AI builders, and documentation contributors are welcome.
+## Safe execution principles
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md). You do not need to be an expert producer or developer to contribute useful feedback.
+1. Inspect only project information the adapter can reliably access.
+2. Generate a structured plan and preview affected tracks, clips, bars and parameters.
+3. Ask for approval before project-changing operations.
+4. Execute only validated, allowlisted operations—not arbitrary model-generated code.
+5. Verify the resulting DAW state and keep an action log.
+6. Preserve a recoverable project copy before broad changes where feasible.
 
-## License
+## License and disclaimer
 
-This project is licensed under the [MIT License](LICENSE).
-
-## Disclaimer
-
-MannFL AI is an independent community project. It is not affiliated with, endorsed by, or sponsored by Image-Line or OpenAI. FL Studio is a product and trademark of Image-Line. OpenAI and its products are trademarks of OpenAI. Third-party names are used only to describe compatibility or integrations.
+MIT License. MannFL AI is independent and is not affiliated with, endorsed by, or sponsored by Image-Line, Ollama or the creators of any included model. FL Studio is a product and trademark of Image-Line.

@@ -1,57 +1,87 @@
 # Architecture
 
-## Design goals
+## Product shape
 
-1. Work alongside FL Studio without pretending to be a native Image-Line plugin.
-2. Keep project data local unless the user deliberately shares it.
-3. Separate DAW integration, project parsing, music analysis, AI providers, and UI.
-4. Make project-changing operations explicit and reversible.
-5. Degrade gracefully when a FL Studio API or project format does not expose a feature.
+MannFL AI is a Windows floating desktop sidebar that works alongside FL Studio. It is not initially a docked panel inside FL Studio and is not currently a native VST/AU plugin.
 
 ## Components
 
-### FL Studio adapter
+### 1. Desktop shell
+A lightweight desktop webview hosts the companion UI in its own native window. The initial launcher reuses the local HTTP dashboard. Future work includes window positioning, always-on-top/tray behavior, packaging and installer support.
 
-A thin integration layer based only on documented and tested interfaces. The first prototype is a user MIDI-controller script. It is not a complete project API.
+### 2. Local companion and orchestration core
+A Python process bound to `127.0.0.1` owns the API key, session context, provider adapters, action planner and local DAW communication. Browser-side code never receives the OpenAI secret.
 
-### Local companion bridge
+### 3. AI provider adapter
+OpenAI Responses API is the first provider. Provider interfaces should remain replaceable so a local provider can be added later. AI output is a proposal, not authority to execute arbitrary code or DAW operations.
 
-A separate Windows process intended to host the UI, project-context processing, and AI provider clients. It should bind to localhost and use a narrow, validated message protocol.
+### 4. Music and MIDI services
+Independent modules will parse and generate MIDI, summarize harmony/rhythm, and prepare previewable musical assets. They must have deterministic tests and avoid modifying the active project until the user approves.
 
-### Project context
+### 5. FL Studio adapter
+The adapter uses only documented and experimentally verified FL Studio interfaces. The current MIDI-controller script is a discovery/load test only. It is not a full project API.
 
-A versioned, provider-neutral representation of supported project facts. Example fields may include tempo, time signature, track labels, pattern metadata, and selected MIDI data. Fields must be omitted when they cannot be reliably obtained.
+The adapter will publish a capability manifest, for example:
+- transport read/control
+- tempo and time-signature access
+- channel/pattern discovery
+- Piano Roll/MIDI operations
+- Playlist clip operations
+- mixer operations
+- plugin parameter read/write
+- automation operations
 
-### Music analysis
+Each capability must carry support status, tested FL Studio version, constraints and verification behavior. Unsupported capabilities are unavailable to the planner.
 
-Independent utilities for MIDI parsing, rhythm summaries, pitch-class analysis, and optional audio analysis. Analysis results should communicate uncertainty and avoid claiming perfect key detection.
+### 6. Action planner and approval policy
+AI converts a request into typed actions. The local core validates each action against the capability manifest, checks arguments and affected project targets, and generates a human-readable preview.
 
-### AI provider
+Default policy:
+- Read-only inspection: allowed within the user-selected scope.
+- Project-changing actions: preview and explicit approval.
+- Destructive, bulk, plugin-state, routing or overwrite actions: explicit approval each time.
+- Hybrid trusted-action mode may be added later, but must be opt-in, narrowly scoped and revocable.
 
-An optional adapter for external AI APIs. The application must disclose what context is sent and must never store API secrets in the repository.
+Execution results must be read back from the DAW where possible. A tool call returning without an error is not enough to claim that the project changed successfully.
 
-### User interface
-
-A companion panel that shows the current context, assistant response, and proposed actions. The user should be able to inspect and approve any operation that changes a project.
-
-## Data flow
+## Intended data flow
 
 ```text
-User action
+User request
    ↓
-FL Studio adapter or explicit file selection
-   ↓
-Validated local context
-   ↓
-Analysis tools
-   ↓
-Optional AI provider (only with user consent)
-   ↓
-Explanation / proposal
-   ↓
-User review and approval
+Floating desktop sidebar
+   ↓ localhost
+Python orchestration core
+   ├── OpenAI provider (optional, disclosed context)
+   ├── music/MIDI analysis
+   ├── project-context snapshot
+   └── typed action planner
+          ↓
+     capability validation
+          ↓
+     preview + user approval
+          ↓
+     FL Studio adapter
+          ↓
+     verify result + action log
 ```
 
-## Important integration constraint
+## Project context and privacy
 
-The FL Studio MIDI Controller Scripting API is designed for controller integration. It should not be assumed to provide unrestricted access to all internal project data or arbitrary plugin state. Every planned capability must be checked against official documentation and tested on supported versions.
+Use a versioned, provider-neutral schema. Include only fields the adapter can reliably obtain. Track the source and timestamp of context. Do not silently scan project folders. Do not transmit project names, track names, MIDI, audio or plugin state to an external provider without clear disclosure and user consent.
+
+## Recovery
+
+Before broad edits, create or request a restorable project copy when feasible. Keep an action log containing the request, approved plan, operations attempted and verification results. Provide rollback only when the relevant DAW API supports a safe inverse operation; otherwise say so clearly.
+
+## Integration constraints
+
+FL Studio controller scripting is designed for controller integration. Do not assume it exposes unrestricted project access or arbitrary plugin state. Playlist, MIDI, automation, mixer and plugin operations must be researched and validated separately. Third-party plugin support is adapter-specific, not universal.
+
+## Security boundaries
+
+- Bind local services to loopback only.
+- Validate message sizes, schemas and action arguments.
+- Keep secrets out of source control, logs and browser assets.
+- Never execute arbitrary Python or shell code generated by the model.
+- Expose a narrow allowlist of typed DAW actions, not a general-purpose remote code interface.
