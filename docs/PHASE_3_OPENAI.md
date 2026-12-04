@@ -1,5 +1,5 @@
 # Retired: OpenAI API integration
 
-The OpenAI API integration has been removed from MannFL AI. The project now uses local Ollama inference and does not require an OpenAI API key or paid cloud inference.
+MannFL AI uses Google Gemini Developer API for cloud inference. No OpenAI API integration is included.
 
-See [LOCAL_AI_OLLAMA.md](LOCAL_AI_OLLAMA.md) for setup instructions.
+See [GEMINI_CLOUD_SETUP.md](GEMINI_CLOUD_SETUP.md) for configuration.

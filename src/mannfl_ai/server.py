@@ -1,11 +1,11 @@
-"""Local-only HTTP companion bridge with local Ollama chat."""
+"""Local desktop companion bridge with Google Gemini cloud chat."""
 import argparse
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from .ai import AIConfigurationError, AIProviderError, generate_reply, get_model
+from .ai import AIConfigurationError, AIProviderError, generate_reply, get_model, get_provider
 
 MAX_BODY = 24 * 1024
 MAX_TEXT = 4000
@@ -16,13 +16,13 @@ SESSIONS = {}
 
 def context():
     return {
-        "schema_version": "1.2",
+        "schema_version": "1.3",
         "application": "MannFL AI",
         "bridge_status": "running",
-        "ai_provider": "local_ollama",
+        "ai_provider": get_provider(),
         "ai_configured": True,
         "model": get_model(),
-        "model_runtime": "Ollama (local)",
+        "model_runtime": "Google Gemini API (cloud)",
         "daw": {"name": "FL Studio", "connection_status": "not_connected"},
         "project": None,
         "capabilities": {
@@ -52,7 +52,7 @@ def validate_message(payload):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "MannFLAI-Bridge/0.3"
+    server_version = "MannFLAI-Bridge/0.4"
 
     def send_json(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -78,7 +78,13 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         elif path == "/health":
-            self.send_json(200, {"status": "ok", "application": "MannFL AI", "bridge_version": "0.3.1"})
+            self.send_json(200, {
+                "status": "ok",
+                "application": "MannFL AI",
+                "bridge_version": "0.4.0",
+                "ai_provider": get_provider(),
+                "model": get_model(),
+            })
         elif path == "/api/v1/context":
             self.send_json(200, context())
         else:
@@ -111,15 +117,20 @@ class Handler(BaseHTTPRequestHandler):
         try:
             answer = generate_reply(candidate_history[-MAX_HISTORY:])
         except AIConfigurationError as exc:
-            self.send_json(503, {"error": str(exc), "code": "local_model_unavailable"})
+            self.send_json(503, {"error": str(exc), "code": "gemini_configuration_error"})
             return
         except AIProviderError as exc:
-            self.send_json(502, {"error": str(exc), "code": "local_model_error"})
+            self.send_json(502, {"error": str(exc), "code": "gemini_api_error"})
             return
 
         history.extend([{"role": "user", "content": message}, {"role": "assistant", "content": answer}])
         SESSIONS[session_id] = history[-MAX_HISTORY:]
-        self.send_json(200, {"status": "ok", "reply": answer, "model": get_model(), "provider": "local"})
+        self.send_json(200, {
+            "status": "ok",
+            "reply": answer,
+            "model": get_model(),
+            "provider": get_provider(),
+        })
 
     def log_message(self, fmt, *args):
         print("[MannFL AI] " + fmt % args)
@@ -130,9 +141,9 @@ def run_server(port=8765):
         raise ValueError("Port must be between 1 and 65535.")
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print(f"MannFL AI is running at http://127.0.0.1:{port}")
-    print(f"AI runtime: local Ollama ({get_model()})")
-    print("No cloud API key or per-message API billing is used.")
-    print("Local computer only. Press Ctrl+C to stop.")
+    print(f"AI runtime: Google Gemini cloud API ({get_model()})")
+    print("The desktop bridge runs locally; model inference is performed by Google.")
+    print("Press Ctrl+C to stop.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
