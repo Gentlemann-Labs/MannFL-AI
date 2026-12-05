@@ -44,7 +44,11 @@ The `.env` file is ignored by Git. Never paste API keys into source code, screen
 
 ## FL Studio connection
 
-The experimental read-only connection now uses two loopMIDI ports rather than a socket from the FL Studio script. Set up the ports and controller using [the connection guide](docs/FL_STUDIO_2026_CONNECTION.md). This MIDI connection has not yet been verified in the target FL Studio installation.
+The read-only connection uses two loopMIDI ports rather than a socket from the FL Studio script. It has remained connected through a three-minute playback test in the target FL Studio installation; the expanded snapshot still needs validation. Set up the ports and controller using [the connection guide](docs/FL_STUDIO_2026_CONNECTION.md).
+
+## Reference projects and audio
+
+Capture a limited, read-only snapshot of the open FL Studio project, save it locally as a reference, and analyze a selected WAV or MP3 clip with Gemini. This prototype needs validation in FL Studio and with a real audio-capable Gemini model. See [reference and audio setup](docs/REFERENCE_AND_AUDIO.md).
 
 ## Current status
 

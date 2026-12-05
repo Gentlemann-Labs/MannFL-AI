@@ -14,20 +14,37 @@ h1{font-size:44px;letter-spacing:-.04em;margin:8px 0}.muted{color:#aaaab5;line-h
 textarea{width:100%;min-height:85px;resize:vertical;background:#111218;color:white;border:1px solid #454550;border-radius:9px;padding:12px;font:inherit}
 button{margin-top:10px;padding:11px 18px;border:0;border-radius:8px;background:#b5a5ff;color:#171421;font-weight:800;cursor:pointer}
 button:disabled{opacity:.5;cursor:wait}.warning{font-size:12px;color:#d7bd7a;margin-top:10px}
+input,select{width:100%;margin-top:7px;padding:10px;background:#111218;color:white;border:1px solid #454550;border-radius:9px;font:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#c8c6d7}label{display:block;margin-top:12px}
 footer{font-size:12px;color:#81818d;line-height:1.6;margin-top:18px}
 </style></head><body><main>
 <header><div class="eyebrow">Gentlemann Labs presents</div><h1>MannFL AI</h1>
 <div class="muted">Your AI music-production companion.</div></header>
 <section class="panel"><div class="status"><span id="dot" class="dot"></span><span id="status">Checking local bridge…</span></div>
 <div class="meta" id="model">Checking AI configuration…</div><div class="meta" id="fl-status">FL Studio: checking connection…</div></section>
+<section class="panel"><h2>Reference projects &amp; listening</h2>
+<p class="muted">Open a reference project in FL Studio, then capture a read-only snapshot. Saved references stay on this computer.</p>
+<button id="snapshot">Preview current project</button><pre id="snapshot-result">No project snapshot captured yet.</pre>
+<label for="reference-name">Reference name</label><input id="reference-name" maxlength="80" placeholder="e.g. Vocal mix reference">
+<button id="save-reference">Save current project as reference</button>
+<label for="reference">Reference for analysis</label><select id="reference"><option value="">No reference</option></select>
+<label for="audio">Audio clip (WAV or MP3, up to 4 MB)</label><input id="audio" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg">
+<label for="analysis-question">What would you like to learn?</label><textarea id="analysis-question" placeholder="Describe this clip and suggest ideas based on my reference project."></textarea>
+<div class="warning">Analyze sends your question and selected reference details and/or audio to Google Gemini. Model availability, usage limits and charges depend on your account.</div>
+<button id="analyze">Analyze with Gemini</button><pre id="analysis-result"></pre></section>
 <section class="panel"><div id="chat" class="chat"><div class="bubble assistant">Hey! I'm MannFL AI. Ask me about songwriting, arrangement, sound design, mixing, music theory or FL Studio workflows.</div></div>
 <label for="message">Message MannFL AI</label><textarea id="message" maxlength="4000" placeholder="Ask your co-producer…"></textarea>
 <button id="send">Send message</button><div class="warning">Messages are sent to Google Gemini and API usage may incur charges. Do not enter passwords or secrets here.</div></section>
-<footer>Runs locally on 127.0.0.1. Your API key stays in the Python companion process and is never sent to the browser. This version does not read or modify FL Studio projects.</footer>
+<footer>The local app can read a limited FL Studio project snapshot. It does not modify your project. Your API key stays in the Python process.</footer>
 </main><script>
 const el=id=>document.getElementById(id);
 const sessionId=(crypto.randomUUID?crypto.randomUUID():'session-'+Date.now());
 function addBubble(text,kind){const d=document.createElement('div');d.className='bubble '+kind;d.textContent=text;el('chat').appendChild(d);el('chat').scrollTop=el('chat').scrollHeight}
+async function post(path,payload){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+async function loadReferences(){const r=await fetch('/api/v1/references');const d=await r.json();if(!r.ok)throw Error(d.error||'Could not load references');const select=el('reference');const selected=select.value;select.replaceChildren(new Option('No reference',''));for(const ref of d.references)select.add(new Option(ref.name+' · '+ref.captured_at,ref.id));select.value=selected}
+el('snapshot').onclick=async()=>{el('snapshot').disabled=true;try{const d=await post('/api/v1/snapshot',{});el('snapshot-result').textContent=JSON.stringify(d.snapshot,null,2)}catch(e){el('snapshot-result').textContent=e.message}finally{el('snapshot').disabled=false}};
+el('save-reference').onclick=async()=>{el('save-reference').disabled=true;try{const d=await post('/api/v1/references',{name:el('reference-name').value});el('snapshot-result').textContent='Saved '+d.reference.name+'\n'+JSON.stringify(d.reference.snapshot,null,2);await loadReferences();el('reference').value=d.reference.id}catch(e){el('snapshot-result').textContent=e.message}finally{el('save-reference').disabled=false}};
+function fileBase64(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Could not read the audio file'));reader.onload=()=>resolve(reader.result.split(',')[1]);reader.readAsDataURL(file)})}
+el('analyze').onclick=async()=>{el('analyze').disabled=true;el('analysis-result').textContent='Analyzing…';try{const f=el('audio').files[0];let audio=null;if(f){if(f.size>4*1024*1024)throw Error('Audio must be 4 MB or smaller');const ext=f.name.toLowerCase();const mime=ext.endsWith('.wav')?'audio/wav':ext.endsWith('.mp3')?'audio/mpeg':null;if(!mime)throw Error('Choose a WAV or MP3 file');audio={mime_type:mime,data:await fileBase64(f)}}const d=await post('/api/v1/analyze',{text:el('analysis-question').value,reference_id:el('reference').value||null,audio});el('analysis-result').textContent=d.reply}catch(e){el('analysis-result').textContent=e.message}finally{el('analyze').disabled=false}};
 async function refresh(){try{const [h,c]=await Promise.all([fetch('/health').then(r=>r.json()),fetch('/api/v1/context').then(r=>r.json())]);
 el('dot').classList.add('ok');el('status').textContent='Local companion is running';
 el('model').textContent=c.ai_configured?'Gemini key present (not verified) · Model: '+c.model:'Gemini API key not found · Configure GEMINI_API_KEY';
@@ -41,5 +58,5 @@ catch(e){addBubble('I could not complete that request: '+e.message,'assistant')}
 finally{el('send').disabled=false;el('send').textContent='Send message';el('message').focus()}}
 el('send').addEventListener('click',send);
 el('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
-refresh();setInterval(refresh,3000);
+refresh();loadReferences().catch(e=>{el('snapshot-result').textContent=e.message});setInterval(refresh,3000);
 </script></body></html>

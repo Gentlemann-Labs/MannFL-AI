@@ -6,6 +6,7 @@ polls the FL script; it never sends project-changing commands.
 import os
 import threading
 import time
+import json
 
 REQUEST_PORT = "MannFL AI Virtual Port"
 RESPONSE_PORT = "MannFL AI Return"
@@ -23,6 +24,33 @@ class MidiBridge:
         self.detail = "MIDI bridge starting"
         self.pending = None
         self.sequence = 0
+        self.snapshot_request = None
+        self.snapshot_ready = threading.Event()
+        self.snapshot_result = None
+        self.snapshot_serial = 0
+
+    def capture_snapshot(self, timeout=5):
+        if not self.status()["connected"]:
+            raise RuntimeError("FL Studio is not connected")
+        with self.lock:
+            if self.snapshot_request is not None:
+                raise RuntimeError("A snapshot is already in progress")
+            self.snapshot_serial = (self.snapshot_serial + 1) % 128
+            request_id = self.snapshot_serial
+            self.snapshot_result = None
+            self.snapshot_ready.clear()
+            self.snapshot_request = {"id": request_id, "sent": False}
+        try:
+            if not self.snapshot_ready.wait(timeout):
+                raise RuntimeError("No project snapshot received; update the FL Studio MIDI script and retry")
+            with self.lock:
+                if self.snapshot_result is None:
+                    raise RuntimeError("Project snapshot was interrupted")
+                return self.snapshot_result
+        finally:
+            with self.lock:
+                if self.snapshot_request and self.snapshot_request["id"] == request_id:
+                    self.snapshot_request = None
 
     def start(self):
         if self.thread is None:
@@ -41,7 +69,7 @@ class MidiBridge:
             return {"connected": connected,
                     "last_seen_seconds_ago": round(age, 1) if age is not None else None,
                     "integration": "MIDI request/response (read-only)",
-                    "detail": self.detail,
+                    "detail": self.detail if connected or self.last_seen is None else "FL Studio response expired; waiting for a new reply",
                     "data": self.data if connected else None}
 
     @staticmethod
@@ -55,6 +83,21 @@ class MidiBridge:
         if message.type != "sysex":
             return False
         raw = tuple(message.data)
+        if len(raw) >= 7 and raw[:5] == (0x7D, 77, 70, 76, 50):
+            if len(raw) > 856 or any(not isinstance(v, int) or not 0 <= v <= 127 for v in raw):
+                return False
+            try:
+                snapshot = json.loads(bytes(raw[6:]).decode("ascii"))
+            except (ValueError, UnicodeError):
+                return False
+            if not isinstance(snapshot, dict) or not isinstance(snapshot.get("channels"), list) or not isinstance(snapshot.get("patterns"), list):
+                return False
+            with self.lock:
+                if not self.snapshot_request or raw[5] != self.snapshot_request["id"] or not self.snapshot_request["sent"]:
+                    return False
+                self.snapshot_result = snapshot
+                self.snapshot_ready.set()
+            return True
         if len(raw) != 12 or raw[:5] != PREFIX:
             return False
         nonce, api, playing, ch_hi, ch_lo, mix_hi, mix_lo = raw[5:]
@@ -109,6 +152,13 @@ class MidiBridge:
                             output_port.send(mido.Message("control_change", channel=15,
                                                           control=119, value=self.sequence))
                             next_request = now + 3
+                        with self.lock:
+                            snapshot_id = None
+                            if self.snapshot_request and not self.snapshot_request["sent"]:
+                                snapshot_id = self.snapshot_request["id"]
+                                self.snapshot_request["sent"] = True
+                        if snapshot_id is not None:
+                            output_port.send(mido.Message("control_change", channel=15, control=118, value=snapshot_id))
                         for message in input_port.iter_pending():
                             self._accept(message)
                         self.stop_event.wait(0.05)

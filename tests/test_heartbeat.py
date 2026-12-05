@@ -22,6 +22,8 @@ class HeartbeatTests(unittest.TestCase):
             "transport": types.SimpleNamespace(isPlaying=lambda: 1),
             "channels": types.SimpleNamespace(channelCount=lambda flag: 4),
             "mixer": types.SimpleNamespace(getTrackCount=lambda: 125),
+            "patterns": types.SimpleNamespace(patternCount=lambda: 1, getPatternName=lambda index: "Intro"),
+            "plugins": types.SimpleNamespace(getPluginName=lambda *args: "FLEX"),
         }
         self.patch = patch.dict(sys.modules, modules)
         self.patch.start()
@@ -73,6 +75,21 @@ class HeartbeatTests(unittest.TestCase):
         self.script.OnMidiMsg(types.SimpleNamespace(status=0xBF, data1=119, data2=1, handled=False))
         self.assertEqual(self.output, [])
         self.assertFalse(self.bridge.status()["connected"])
+
+    def test_snapshot_response_is_correlated_and_bounded(self):
+        self.script.general.getProjectTitle = lambda: "Demo"
+        self.script.mixer.getCurrentTempo = lambda: 128.0
+        self.script.channels.getChannelName = lambda index, global_index: "Piano"
+        self.bridge.snapshot_request = {"id": 7, "sent": True}
+        event = types.SimpleNamespace(status=0xBF, data1=118, data2=7, handled=False)
+        self.script.OnMidiMsg(event)
+        self.assertTrue(event.handled)
+        self.assertLess(len(self.output[0]), 900)
+        msg = types.SimpleNamespace(type="sysex", data=self.output[0][1:-1])
+        self.assertTrue(self.bridge._accept(msg))
+        self.assertEqual(self.bridge.snapshot_result["title"], "Demo")
+        self.assertEqual(self.bridge.snapshot_result["tempo"], 128.0)
+        self.assertEqual(self.bridge.snapshot_result["channels"][0]["plugin"], "FLEX")
 
     def test_worker_polls_and_consumes_reply(self):
         from collections import deque

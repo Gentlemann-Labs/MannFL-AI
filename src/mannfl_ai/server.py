@@ -1,10 +1,11 @@
 """MannFL AI local bridge with Gemini chat and FL Studio heartbeat."""
-import argparse, json, time
+import argparse, base64, binascii, json, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 from .ai import AIConfigurationError, AIProviderError, generate_reply, get_model, get_provider, is_configured
 from .midi_bridge import bridge
+from .references import list_references, get_reference, save_reference
 
 MAX_BODY, MAX_TEXT, MAX_HISTORY = 24 * 1024, 4000, 12
 WEB = Path(__file__).parent / "web" / "index.html"
@@ -60,11 +61,56 @@ class Handler(BaseHTTPRequestHandler):
                 "ai_provider":get_provider(),"model":get_model(),"fl_studio_connected":fl_status()["connected"]})
         elif path=="/api/v1/context": self.send_json(200,context())
         elif path=="/api/v1/fl/status": self.send_json(200,fl_status())
+        elif path=="/api/v1/references":
+            try: self.send_json(200,{"references":list_references()})
+            except (OSError, ValueError) as e: self.send_json(500,{"error":str(e)})
         else: self.send_json(404,{"error":"Endpoint not found."})
     def do_POST(self):
         path=urlparse(self.path).path
         if "application/json" not in self.headers.get("Content-Type","").lower():
             self.send_json(415,{"error":"Content-Type must be application/json."}); return
+        origin = self.headers.get("Origin")
+        expected = "http://127.0.0.1:%s" % self.server.server_address[1]
+        if origin and origin != expected:
+            self.send_json(403,{"error":"Origin is not allowed."}); return
+        if path=="/api/v1/snapshot":
+            try:
+                self.read_body()
+                self.send_json(200,{"snapshot":bridge.capture_snapshot()})
+            except (UnicodeDecodeError,json.JSONDecodeError,ValueError) as e: self.send_json(400,{"error":str(e)})
+            except RuntimeError as e: self.send_json(503,{"error":str(e)})
+            return
+        if path=="/api/v1/references":
+            try:
+                payload=self.read_body()
+                if not isinstance(payload,dict): raise ValueError("Expected a JSON object")
+                snapshot=bridge.capture_snapshot()
+                self.send_json(201,{"reference":save_reference(payload.get("name"), snapshot)})
+            except (UnicodeDecodeError,json.JSONDecodeError,ValueError) as e: self.send_json(400,{"error":str(e)})
+            except (RuntimeError,OSError) as e: self.send_json(503,{"error":str(e)})
+            return
+        if path=="/api/v1/analyze":
+            try:
+                p=self.read_body(6*1024*1024)
+                if not isinstance(p,dict): raise ValueError("Expected a JSON object")
+                question=p.get("text")
+                if not isinstance(question,str) or not question.strip() or len(question)>MAX_TEXT: raise ValueError("Enter a question of up to 4000 characters")
+                ref_id=p.get("reference_id")
+                if ref_id is not None and (not isinstance(ref_id,str) or len(ref_id)>100): raise ValueError("Invalid reference")
+                ref=get_reference(ref_id) if ref_id else None
+                if ref_id and not ref: raise ValueError("Reference not found")
+                audio=p.get("audio")
+                if audio is not None:
+                    if not isinstance(audio,dict) or audio.get("mime_type") not in ("audio/wav","audio/mpeg") or not isinstance(audio.get("data"),str): raise ValueError("Choose a WAV or MP3 file")
+                    binary=base64.b64decode(audio["data"], validate=True)
+                    if not binary or len(binary)>4*1024*1024: raise ValueError("Audio must be between 1 byte and 4 MB")
+                if ref is None and audio is None: raise ValueError("Select a reference or an audio clip")
+                reply=generate_reply([{"role":"user","content":question.strip()}],reference=ref,audio=audio)
+                self.send_json(200,{"reply":reply})
+            except (UnicodeDecodeError,json.JSONDecodeError,ValueError,binascii.Error,TypeError) as e: self.send_json(400,{"error":str(e)})
+            except AIConfigurationError as e: self.send_json(503,{"error":str(e)})
+            except (AIProviderError,OSError) as e: self.send_json(502,{"error":str(e)})
+            return
         if path!="/api/v1/message": self.send_json(404,{"error":"Endpoint not found."}); return
         try: payload=self.read_body(); message,sid=validate_message(payload)
         except (UnicodeDecodeError,json.JSONDecodeError,ValueError) as e:
