@@ -4,18 +4,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 from .ai import AIConfigurationError, AIProviderError, generate_reply, get_model, get_provider, is_configured
+from .midi_bridge import bridge
 
 MAX_BODY, MAX_TEXT, MAX_HISTORY = 24 * 1024, 4000, 12
 WEB = Path(__file__).parent / "web" / "index.html"
 SESSIONS = {}
-FL_STATE = {"last_seen": 0.0, "data": None}
-
 def fl_status():
-    age = time.time() - FL_STATE["last_seen"] if FL_STATE["last_seen"] else None
-    connected = age is not None and age <= 8.0
-    return {"connected": connected, "last_seen_seconds_ago": round(age, 1) if age is not None else None,
-            "integration": "Image-Line MIDI scripting (read-only handshake)",
-            "data": FL_STATE["data"] if connected else None}
+    return bridge.status()
 
 def context():
     status = fl_status()
@@ -70,21 +65,6 @@ class Handler(BaseHTTPRequestHandler):
         path=urlparse(self.path).path
         if "application/json" not in self.headers.get("Content-Type","").lower():
             self.send_json(415,{"error":"Content-Type must be application/json."}); return
-        if path=="/api/v1/fl/heartbeat":
-            try:
-                p=self.read_body(8192)
-                if not isinstance(p,dict) or p.get("source")!="MannFLAI_FLStudio":
-                    raise ValueError("Unrecognized FL Studio integration payload.")
-                data={"fl_version":str(p.get("fl_version",""))[:80],
-                      "project":{"title":str(p.get("project_title",""))[:240]} if p.get("project_title") else None,
-                      "playing":bool(p.get("playing",False)),
-                      "channel_count":max(0,min(int(p.get("channel_count",0)),1000)),
-                      "mixer_track_count":max(0,min(int(p.get("mixer_track_count",0)),1000)),
-                      "script_api_version":str(p.get("script_api_version",""))[:40]}
-            except (UnicodeDecodeError,json.JSONDecodeError,ValueError,TypeError) as e:
-                self.send_json(400,{"error":str(e)}); return
-            FL_STATE["last_seen"]=time.time(); FL_STATE["data"]=data
-            self.send_json(200,{"status":"connected","received":True}); return
         if path!="/api/v1/message": self.send_json(404,{"error":"Endpoint not found."}); return
         try: payload=self.read_body(); message,sid=validate_message(payload)
         except (UnicodeDecodeError,json.JSONDecodeError,ValueError) as e:
@@ -101,11 +81,12 @@ class Handler(BaseHTTPRequestHandler):
 def run_server(port=8765):
     if not 1<=port<=65535: raise ValueError("Port must be between 1 and 65535.")
     server=ThreadingHTTPServer(("127.0.0.1",port),Handler)
+    bridge.start()
     print(f"MannFL AI running at http://127.0.0.1:{port} | Gemini: {get_model()} | FL Studio: waiting")
     print("Local bridge binds only to 127.0.0.1. Press Ctrl+C to stop.")
     try: server.serve_forever()
     except KeyboardInterrupt: print("\nStopping MannFL AI...")
-    finally: server.server_close()
+    finally: bridge.stop(); server.server_close()
 
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--port",type=int,default=8765)

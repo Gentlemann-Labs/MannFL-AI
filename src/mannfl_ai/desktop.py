@@ -6,6 +6,7 @@ import time
 from http.server import ThreadingHTTPServer
 
 from .server import Handler
+from .midi_bridge import bridge
 
 
 def main():
@@ -17,6 +18,7 @@ def main():
         ) from exc
 
     server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
+    bridge.start()
     thread = threading.Thread(target=server.serve_forever, name="MannFLAI-HTTP", daemon=True)
     thread.start()
     time.sleep(0.15)
@@ -32,6 +34,7 @@ def main():
         )
         webview.start()
     finally:
+        bridge.stop()
         server.shutdown()
         server.server_close()
 

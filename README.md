@@ -42,12 +42,16 @@ The `.env` file is ignored by Git. Never paste API keys into source code, screen
 - Requests require an internet connection. If the free quota is exhausted, wait for quota reset or review Google's paid options; MannFL AI does not silently switch to a paid service.
 - The app does not run a local LLM. The Python bridge and desktop window still run on your PC, but inference runs in Google's cloud.
 
+## FL Studio connection
+
+The experimental read-only connection now uses two loopMIDI ports rather than a socket from the FL Studio script. Set up the ports and controller using [the connection guide](docs/FL_STUDIO_2026_CONNECTION.md). This MIDI connection has not yet been verified in the target FL Studio installation.
+
 ## Current status
 
 - [x] Local Python companion bridge.
 - [x] Google Gemini cloud chat adapter.
 - [x] Optional Windows desktop webview shell.
-- [ ] Verify the read-only FL Studio heartbeat in FL Studio and add capability discovery.
+- [ ] Verify the new read-only MIDI connection in FL Studio and add capability discovery.
 - [ ] Read-only project and Playlist context.
 - [ ] MIDI generation and verified write-back.
 - [ ] Supported native instrument/effect controls.

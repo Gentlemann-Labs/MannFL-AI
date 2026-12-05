@@ -1,19 +1,29 @@
-# MannFL AI — FL Studio 2026 read-only connection
+# FL Studio 2026: read-only MIDI connection
 
-The controller script attempts one heartbeat on startup and then retries from `OnIdle` at most once every two seconds. Image-Line describes `OnIdle` as occurring from time to time, without a fixed frequency. A heartbeat expires after eight seconds; intermittent idle callbacks can therefore result in a disconnected status. Successful sustained operation in FL Studio 2026 remains to be verified.
+This prototype replaces the socket-based controller handshake. On this installation FL Studio's scripting runtime failed to create a socket. The companion now sends a small MIDI status request and the controller answers on a separate virtual MIDI port. No project-changing operations are implemented. This connection must still be verified on the user's Windows/FL Studio setup.
 
-## Install the diagnostic script
+## Setup
 
-1. Close FL Studio. Find its User data folder under Options > File settings.
-2. Back up your existing `Settings\\Hardware\\MannFLAI\\device_MannFLAI.py`, especially if it contains diagnostic changes not in this repository.
-3. Copy the repository's `integrations/fl-studio/MannFLAI` folder to `Settings\\Hardware`, replacing the script after making the backup.
-4. Start the latest MannFL AI desktop app from the updated repository: `py -m pip install -e ".[desktop]"` and then `py -m mannfl_ai.desktop`.
-5. Start FL Studio. In Options > MIDI settings, enable your existing MannFL AI virtual input and select `MannFL AI (user)` as its controller type. Leave unrelated controller assignments unchanged.
-6. Open View > Script output and use the Script tab. The script reports whether the startup heartbeat was accepted and whether `OnIdle` was observed. Connection failures include the failing stage and error; repeated identical failures are limited to one message per 30 seconds. Metadata warnings are printed once per field.
-7. Open `http://127.0.0.1:8765/api/v1/fl/status`. Check that `connected` remains `true` and `last_seen_seconds_ago` repeatedly falls back near zero over at least 30 seconds. The desktop indicator also refreshes every three seconds. A single accepted startup heartbeat is not evidence of a sustained connection.
+1. Keep FL Studio closed while changing its controller script. In loopMIDI, create or confirm two separate ports named exactly:
+   - `MannFL AI Virtual Port` (companion → FL Studio; reuse the existing port)
+   - `MannFL AI Return` (FL Studio → companion; create this second port)
+2. Copy the repository's `integrations/fl-studio/MannFLAI/device_MannFLAI.py` into the FL Studio user-data folder's `Settings\Hardware\MannFLAI` folder, replacing the previous script.
+3. From the repository root, install or update the desktop dependencies: `py -m pip install -e ".[desktop]"`. Start the companion: `py -m mannfl_ai.desktop`. Keep loopMIDI and the companion running.
+4. Open FL Studio > Options > MIDI settings. On the **input** list, select `MannFL AI Virtual Port`, enable it, choose `MannFL AI (user)`, and set an unused port number (for example 10). Do not change unrelated controllers.
+5. On the **output** list, select `MannFL AI Return` and set its port number to the **same number** (for example 10). This links the script's output to the return port. Do not enable `MannFL AI Return` as an FL input or route the request port as an FL output; each port has one direction here.
+6. Open View > Script output > Script. Reload the script after adjusting MIDI settings if needed. Look for `linked output assigned: True` and `companion MIDI request received`.
+7. Open `http://127.0.0.1:8765/api/v1/fl/status` and refresh for at least 30 seconds. `connected` should stay true and `last_seen_seconds_ago` should repeatedly return near zero. The app indicator also updates. One response alone is not proof of a sustained connection.
 
-If the startup heartbeat succeeds but the `OnIdle callback received` message never appears, preserve the Script output and investigate callback dispatch. If connection fails, record the stage and error. A status created by a manual POST does not demonstrate that FL Studio sent it. Share diagnostic messages without project names, API keys or other private data.
+## Troubleshooting
 
-The snapshot includes a project title when available, FL version, playback state, channel count, mixer track count and scripting API version. It stays on the local bridge and is not included in AI requests. A local process can imitate a heartbeat; this is not an authenticated identity check. This integration cannot modify projects, generate or insert MIDI, control plugins, or inspect Playlist clips.
+- `MIDI connection unavailable`: read `detail` on the status endpoint. Verify both loopMIDI ports exist, are named as above, loopMIDI is running, and dependencies installed. Close other apps that may hold the companion-side ports.
+- `linked output assigned: False`: check both port numbers match and reload the script. The controller must be assigned to the request input.
+- No `companion MIDI request received`: ensure the companion is running, the input is enabled, and it is the request port. The companion sends a request every three seconds; the test does not depend on `OnIdle` or transport playback.
+- A request is received but status remains disconnected: check the output assignment and any `MIDI response failed` message. SysEx routing and Windows MIDI port access require real-device verification.
+- Restart the companion after changing port names. Defaults can be changed with the process environment variables `MANNFL_MIDI_REQUEST_PORT` and `MANNFL_MIDI_RESPONSE_PORT` before starting the app.
 
-Reference: [Image-Line MIDI Scripting Device API](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/midi_scripting.htm).
+## Data and scope
+
+The response includes the scripting API version, playback state, channel count and mixer-track count. It does not include project titles or transmit project data to Gemini. The companion checks the response prefix and request identifier, and expires status after eight seconds; this is not cryptographic authentication. Other local applications with MIDI access could imitate a response. No project or DAW changes are performed.
+
+Reference: https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/midi_scripting.htm (Device module and MIDI callbacks).

@@ -31,7 +31,7 @@ function addBubble(text,kind){const d=document.createElement('div');d.className=
 async function refresh(){try{const [h,c]=await Promise.all([fetch('/health').then(r=>r.json()),fetch('/api/v1/context').then(r=>r.json())]);
 el('dot').classList.add('ok');el('status').textContent='Local companion is running';
 el('model').textContent=c.ai_configured?'Gemini key present (not verified) · Model: '+c.model:'Gemini API key not found · Configure GEMINI_API_KEY';
-el('fl-status').textContent=c.fl_studio.connected?'FL Studio: heartbeat received':'FL Studio: waiting for heartbeat';
+el('fl-status').textContent=c.fl_studio.connected?'FL Studio: MIDI response received':'FL Studio: '+c.fl_studio.detail;
 }catch(e){el('dot').classList.remove('ok');el('status').textContent='Could not reach local bridge';el('model').textContent='Start the companion server first';el('fl-status').textContent='FL Studio: status unavailable'}}
 async function send(){const text=el('message').value.trim();if(!text)return;
 el('message').value='';addBubble(text,'user');el('send').disabled=true;el('send').textContent='Thinking…';

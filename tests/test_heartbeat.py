@@ -1,79 +1,109 @@
-"""Exercise the controller script with simulated FL modules and a real local bridge."""
-import contextlib
+"""MIDI protocol tests with a simulated FL Studio controller and companion."""
 import importlib.util
-import io
-import json
 from pathlib import Path
 import sys
-import threading
+import time
 import types
 import unittest
-from http.server import ThreadingHTTPServer
 from unittest.mock import patch
-from urllib.request import Request, urlopen
 
-from mannfl_ai.server import Handler, FL_STATE, fl_status
+from mannfl_ai.midi_bridge import MidiBridge, PREFIX
 
 SCRIPT = Path(__file__).resolve().parents[1] / "integrations/fl-studio/MannFLAI/device_MannFLAI.py"
 
 
-def module(**functions):
-    return types.SimpleNamespace(**functions)
-
-
 class HeartbeatTests(unittest.TestCase):
     def setUp(self):
-        FL_STATE.update(last_seen=0.0, data=None)
+        self.output = []
+        modules = {
+            "device": types.SimpleNamespace(isAssigned=lambda: True, getPortNumber=lambda: 10,
+                                            midiOutSysex=self.output.append),
+            "general": types.SimpleNamespace(getVersion=lambda: 45),
+            "transport": types.SimpleNamespace(isPlaying=lambda: 1),
+            "channels": types.SimpleNamespace(channelCount=lambda flag: 4),
+            "mixer": types.SimpleNamespace(getTrackCount=lambda: 125),
+        }
+        self.patch = patch.dict(sys.modules, modules)
+        self.patch.start()
         spec = importlib.util.spec_from_file_location("controller_under_test", SCRIPT)
         self.script = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.script)
-        self.modules = {
-            "general": module(getVersion=lambda: 45, getProjectTitle=lambda: "Test project"),
-            "ui": module(getVersion=lambda mode: "FL Studio test"),
-            "transport": module(isPlaying=lambda: True),
-            "channels": module(channelCount=lambda flag: 4),
-            "mixer": module(getTrackCount=lambda: 125),
-        }
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
-        self.script.PORT = self.server.server_address[1]
+        self.bridge = MidiBridge()
 
     def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
-        self.thread.join()
-        FL_STATE.update(last_seen=0.0, data=None)
+        self.patch.stop()
 
-    def test_startup_and_periodic_heartbeat_reach_bridge(self):
-        output = io.StringIO()
-        with patch.dict(sys.modules, self.modules), contextlib.redirect_stdout(output):
-            self.script.OnInit()
-            self.script._last_send = 0
-            self.script.OnIdle()
-        self.assertTrue(fl_status()["connected"])
-        self.assertEqual(fl_status()["data"]["script_api_version"], "45")
-        self.assertEqual(fl_status()["data"]["project"]["title"], "Test project")
-        self.assertIn("startup heartbeat accepted", output.getvalue())
-        self.assertIn("OnIdle callback received", output.getvalue())
-        FL_STATE["last_seen"] -= 9
-        self.assertFalse(fl_status()["connected"])
+    def test_poll_response_and_expiry(self):
+        event = types.SimpleNamespace(status=0xBF, data1=119, data2=31, handled=False)
+        self.bridge.pending = 31
+        self.script.OnMidiMsg(event)
+        self.assertTrue(event.handled)
+        self.assertEqual(self.output[0][0], 0xF0)
+        self.assertEqual(self.output[0][-1], 0xF7)
+        response = types.SimpleNamespace(type="sysex", data=self.output[0][1:-1])
+        self.assertTrue(self.bridge._accept(response))
+        status = self.bridge.status()
+        self.assertTrue(status["connected"])
+        self.assertEqual(status["data"]["script_api_version"], "45")
+        self.assertEqual(status["data"]["channel_count"], 4)
+        self.assertEqual(status["data"]["mixer_track_count"], 125)
+        self.bridge.last_seen = time.monotonic() - 9
+        self.assertFalse(self.bridge.status()["connected"])
 
-    def test_unavailable_bridge_is_reported(self):
-        self.server.shutdown()
-        self.server.server_close()
-        output = io.StringIO()
-        with patch.dict(sys.modules, self.modules), contextlib.redirect_stdout(output):
-            self.script.OnInit()
-        self.assertIn("connecting to local bridge failed", output.getvalue())
-        self.assertFalse(fl_status()["connected"])
+    def test_unrelated_midi_does_not_trigger_response(self):
+        event = types.SimpleNamespace(status=0x90, data1=119, data2=1, handled=False)
+        self.script.OnMidiMsg(event)
+        self.assertFalse(event.handled)
+        self.assertEqual(self.output, [])
 
-    def test_bad_payload_does_not_connect(self):
-        body = json.dumps({"source": "wrong"}).encode()
-        req = Request("http://127.0.0.1:%d/api/v1/fl/heartbeat" % self.script.PORT,
-                      data=body, headers={"Content-Type": "application/json"})
-        from urllib.error import HTTPError
-        with self.assertRaises(HTTPError) as err:
-            urlopen(req)
-        self.assertEqual(err.exception.code, 400)
-        self.assertFalse(fl_status()["connected"])
+    def test_invalid_or_unsolicited_response_is_ignored(self):
+        self.bridge.pending = 7
+        wrong_nonce = types.SimpleNamespace(type="sysex", data=PREFIX + (8, 45, 1, 0, 4, 0, 125))
+        self.assertFalse(self.bridge._accept(wrong_nonce))
+        self.assertFalse(self.bridge._accept(types.SimpleNamespace(type="sysex", data=(1, 2))))
+        self.assertFalse(self.bridge.status()["connected"])
+
+    def test_port_matching_is_unambiguous(self):
+        self.assertEqual(self.bridge._port(["MannFL AI Return 0"], "MannFL AI Return"), "MannFL AI Return 0")
+        with self.assertRaises(RuntimeError):
+            self.bridge._port(["MannFL AI Return 0", "MannFL AI Return 1"], "MannFL AI Return")
+
+    def test_missing_output_does_not_report_success(self):
+        self.script.device.isAssigned = lambda: False
+        self.script.OnMidiMsg(types.SimpleNamespace(status=0xBF, data1=119, data2=1, handled=False))
+        self.assertEqual(self.output, [])
+        self.assertFalse(self.bridge.status()["connected"])
+
+    def test_worker_polls_and_consumes_reply(self):
+        from collections import deque
+        queue = deque()
+        self.script.device.midiOutSysex = lambda raw: queue.append(
+            types.SimpleNamespace(type="sysex", data=raw[1:-1]))
+
+        class FakePort:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def iter_pending(self):
+                while queue:
+                    yield queue.popleft()
+            def send(port_self, message):
+                self.script.OnMidiMsg(types.SimpleNamespace(
+                    status=0xBF, data1=message.control,
+                    data2=message.value, handled=False))
+
+        class FakeBackend:
+            def get_input_names(self): return ["MannFL AI Return 0"]
+            def get_output_names(self): return ["MannFL AI Virtual Port 1"]
+            def open_input(self, name): return FakePort()
+            def open_output(self, name): return FakePort()
+            def Message(self, kind, **kwargs): return types.SimpleNamespace(**kwargs)
+
+        worker = MidiBridge(backend=FakeBackend())
+        worker.start()
+        try:
+            limit = time.monotonic() + 1
+            while not worker.status()["connected"] and time.monotonic() < limit:
+                time.sleep(0.01)
+            self.assertTrue(worker.status()["connected"], worker.status())
+        finally:
+            worker.stop()

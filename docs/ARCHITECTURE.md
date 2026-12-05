@@ -19,7 +19,7 @@ Google Gemini is the current cloud provider. AI output is a proposal, not author
 Independent modules will parse and generate MIDI, summarize harmony/rhythm, and prepare previewable musical assets. They must have deterministic tests and avoid modifying the active project until the user approves.
 
 ### 5. FL Studio adapter
-The current MIDI-controller script attempts a read-only heartbeat and limited metadata snapshot; sustained operation in FL Studio 2026 remains unverified. It is not a full project API.
+The controller script responds to periodic MIDI status requests with limited read-only metadata; sustained operation in FL Studio 2026 remains unverified. It is not a full project API.
 
 The adapter will publish a capability manifest, for example:
 - transport read/control
