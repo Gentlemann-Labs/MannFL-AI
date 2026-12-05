@@ -19,10 +19,10 @@ footer{font-size:12px;color:#81818d;line-height:1.6;margin-top:18px}
 <header><div class="eyebrow">Gentlemann Labs presents</div><h1>MannFL AI</h1>
 <div class="muted">Your AI music-production companion.</div></header>
 <section class="panel"><div class="status"><span id="dot" class="dot"></span><span id="status">Checking local bridge…</span></div>
-<div class="meta" id="model">Checking AI configuration…</div><div class="meta">FL Studio: not connected yet</div></section>
+<div class="meta" id="model">Checking AI configuration…</div><div class="meta" id="fl-status">FL Studio: checking connection…</div></section>
 <section class="panel"><div id="chat" class="chat"><div class="bubble assistant">Hey! I'm MannFL AI. Ask me about songwriting, arrangement, sound design, mixing, music theory or FL Studio workflows.</div></div>
 <label for="message">Message MannFL AI</label><textarea id="message" maxlength="4000" placeholder="Ask your co-producer…"></textarea>
-<button id="send">Send message</button><div class="warning">API usage may incur charges on your OpenAI API account. Do not enter passwords or secrets here.</div></section>
+<button id="send">Send message</button><div class="warning">Messages are sent to Google Gemini and API usage may incur charges. Do not enter passwords or secrets here.</div></section>
 <footer>Runs locally on 127.0.0.1. Your API key stays in the Python companion process and is never sent to the browser. This version does not read or modify FL Studio projects.</footer>
 </main><script>
 const el=id=>document.getElementById(id);
@@ -30,8 +30,9 @@ const sessionId=(crypto.randomUUID?crypto.randomUUID():'session-'+Date.now());
 function addBubble(text,kind){const d=document.createElement('div');d.className='bubble '+kind;d.textContent=text;el('chat').appendChild(d);el('chat').scrollTop=el('chat').scrollHeight}
 async function refresh(){try{const [h,c]=await Promise.all([fetch('/health').then(r=>r.json()),fetch('/api/v1/context').then(r=>r.json())]);
 el('dot').classList.add('ok');el('status').textContent='Local companion is running';
-el('model').textContent=c.ai_configured?'OpenAI configured · Model: '+c.model:'OpenAI API key not found · Configure OPENAI_API_KEY in Windows';
-}catch(e){el('status').textContent='Could not reach local bridge';el('model').textContent='Start the companion server first'}}
+el('model').textContent=c.ai_configured?'Gemini key present (not verified) · Model: '+c.model:'Gemini API key not found · Configure GEMINI_API_KEY';
+el('fl-status').textContent=c.fl_studio.connected?'FL Studio: heartbeat received':'FL Studio: waiting for heartbeat';
+}catch(e){el('dot').classList.remove('ok');el('status').textContent='Could not reach local bridge';el('model').textContent='Start the companion server first';el('fl-status').textContent='FL Studio: status unavailable'}}
 async function send(){const text=el('message').value.trim();if(!text)return;
 el('message').value='';addBubble(text,'user');el('send').disabled=true;el('send').textContent='Thinking…';
 try{const r=await fetch('/api/v1/message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,session_id:sessionId})});
@@ -40,5 +41,5 @@ catch(e){addBubble('I could not complete that request: '+e.message,'assistant')}
 finally{el('send').disabled=false;el('send').textContent='Send message';el('message').focus()}}
 el('send').addEventListener('click',send);
 el('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
-refresh();
+refresh();setInterval(refresh,3000);
 </script></body></html>

@@ -47,7 +47,7 @@ The `.env` file is ignored by Git. Never paste API keys into source code, screen
 - [x] Local Python companion bridge.
 - [x] Google Gemini cloud chat adapter.
 - [x] Optional Windows desktop webview shell.
-- [ ] FL Studio connection and capability discovery.
+- [ ] Verify the read-only FL Studio heartbeat in FL Studio and add capability discovery.
 - [ ] Read-only project and Playlist context.
 - [ ] MIDI generation and verified write-back.
 - [ ] Supported native instrument/effect controls.

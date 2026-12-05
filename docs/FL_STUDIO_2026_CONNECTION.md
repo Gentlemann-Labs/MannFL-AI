@@ -1,32 +1,19 @@
-# MannFL AI — FL Studio 2026 connection (Phase 2.1)
+# MannFL AI — FL Studio 2026 read-only connection
 
-This update adds a read-only heartbeat between the local MannFL AI bridge and an
-Image-Line MIDI Controller Script. It is designed against Image-Line's documented
-MIDI Scripting Device API. Runtime compatibility must be confirmed in your FL
-Studio 2026 installation.
+The controller script attempts one heartbeat on startup and then retries from `OnIdle` at most once every two seconds. Image-Line describes `OnIdle` as occurring from time to time, without a fixed frequency. A heartbeat expires after eight seconds; intermittent idle callbacks can therefore result in a disconnected status. Successful sustained operation in FL Studio 2026 remains to be verified.
 
-## Install
-1. Close FL Studio.
-2. Find the FL Studio User data folder (Options > File settings in FL Studio).
-3. Open `Settings\Hardware`.
-4. Copy the included `MannFLAI` folder there. Final path:
-   `...\Settings\Hardware\MannFLAI\device_MannFLAI.py`
-5. Start MannFL AI first: `py -m mannfl_ai.desktop`
-6. Start FL Studio.
-7. Open Options > MIDI settings. In an unused controller input row choose
-   `MannFL AI (user)`. Do not alter existing controller assignments.
-8. Open View > Script output. Check the Script tab for a successful load message.
+## Install the diagnostic script
 
-## Verify
-Open `http://127.0.0.1:8765/api/v1/fl/status` and
-`http://127.0.0.1:8765/api/v1/context`.
-A successful heartbeat shows `connected: true`, FL version, project title (if
-available), playback state, channel count and mixer track count. Connection
-expires after 8 seconds without a heartbeat.
+1. Close FL Studio. Find its User data folder under Options > File settings.
+2. Back up your existing `Settings\\Hardware\\MannFLAI\\device_MannFLAI.py`, especially if it contains diagnostic changes not in this repository.
+3. Copy the repository's `integrations/fl-studio/MannFLAI` folder to `Settings\\Hardware`, replacing the script after making the backup.
+4. Start the latest MannFL AI desktop app from the updated repository: `py -m pip install -e ".[desktop]"` and then `py -m mannfl_ai.desktop`.
+5. Start FL Studio. In Options > MIDI settings, enable your existing MannFL AI virtual input and select `MannFL AI (user)` as its controller type. Leave unrelated controller assignments unchanged.
+6. Open View > Script output and use the Script tab. The script reports whether the startup heartbeat was accepted and whether `OnIdle` was observed. Connection failures include the failing stage and error; repeated identical failures are limited to one message per 30 seconds. Metadata warnings are printed once per field.
+7. Open `http://127.0.0.1:8765/api/v1/fl/status`. Check that `connected` remains `true` and `last_seen_seconds_ago` repeatedly falls back near zero over at least 30 seconds. The desktop indicator also refreshes every three seconds. A single accepted startup heartbeat is not evidence of a sustained connection.
 
-## Scope and safety
-This phase only proves the local connection and sends a limited read-only
-snapshot. It does not inspect Playlist clip positions, generate/insert MIDI,
-edit clips, change plugins, alter mixer values, or modify project files.
-No arbitrary Gemini-generated code is executed. Later phases add typed,
-validated commands and bounded autonomous execution.
+If the startup heartbeat succeeds but the `OnIdle callback received` message never appears, preserve the Script output and investigate callback dispatch. If connection fails, record the stage and error. A status created by a manual POST does not demonstrate that FL Studio sent it. Share diagnostic messages without project names, API keys or other private data.
+
+The snapshot includes a project title when available, FL version, playback state, channel count, mixer track count and scripting API version. It stays on the local bridge and is not included in AI requests. A local process can imitate a heartbeat; this is not an authenticated identity check. This integration cannot modify projects, generate or insert MIDI, control plugins, or inspect Playlist clips.
+
+Reference: [Image-Line MIDI Scripting Device API](https://www.image-line.com/fl-studio-learning-content/fl-studio-online-manual/html/midi_scripting.htm).

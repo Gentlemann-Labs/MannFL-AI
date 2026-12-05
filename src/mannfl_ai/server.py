@@ -3,7 +3,7 @@ import argparse, json, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
-from .ai import AIConfigurationError, AIProviderError, generate_reply, get_model, get_provider
+from .ai import AIConfigurationError, AIProviderError, generate_reply, get_model, get_provider, is_configured
 
 MAX_BODY, MAX_TEXT, MAX_HISTORY = 24 * 1024, 4000, 12
 WEB = Path(__file__).parent / "web" / "index.html"
@@ -20,7 +20,7 @@ def fl_status():
 def context():
     status = fl_status()
     return {"schema_version":"1.4","application":"MannFL AI","bridge_status":"running",
-            "ai_provider":get_provider(),"ai_configured":True,"model":get_model(),
+            "ai_provider":get_provider(),"ai_configured":is_configured(),"model":get_model(),
             "model_runtime":"Google Gemini API (cloud)",
             "daw":{"name":"FL Studio","connection_status":"connected" if status["connected"] else "not_connected"},
             "fl_studio":status,"project":status["data"].get("project") if status["connected"] else None,

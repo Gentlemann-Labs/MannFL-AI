@@ -10,16 +10,16 @@ MannFL AI is a Windows floating desktop sidebar that works alongside FL Studio. 
 A lightweight desktop webview hosts the companion UI in its own native window. The initial launcher reuses the local HTTP dashboard. Future work includes window positioning, always-on-top/tray behavior, packaging and installer support.
 
 ### 2. Local companion and orchestration core
-A Python process bound to `127.0.0.1` owns the API key, session context, provider adapters, action planner and local DAW communication. Browser-side code never receives the OpenAI secret.
+A Python process bound to `127.0.0.1` owns the Gemini API key, in-memory chat history and local DAW communication. Browser-side code never receives the API key. The action planner is a future component.
 
 ### 3. AI provider adapter
-OpenAI Responses API is the first provider. Provider interfaces should remain replaceable so a local provider can be added later. AI output is a proposal, not authority to execute arbitrary code or DAW operations.
+Google Gemini is the current cloud provider. AI output is a proposal, not authority to execute arbitrary code or DAW operations.
 
 ### 4. Music and MIDI services
 Independent modules will parse and generate MIDI, summarize harmony/rhythm, and prepare previewable musical assets. They must have deterministic tests and avoid modifying the active project until the user approves.
 
 ### 5. FL Studio adapter
-The adapter uses only documented and experimentally verified FL Studio interfaces. The current MIDI-controller script is a discovery/load test only. It is not a full project API.
+The current MIDI-controller script attempts a read-only heartbeat and limited metadata snapshot; sustained operation in FL Studio 2026 remains unverified. It is not a full project API.
 
 The adapter will publish a capability manifest, for example:
 - transport read/control
@@ -52,11 +52,11 @@ User request
 Floating desktop sidebar
    ↓ localhost
 Python orchestration core
-   ├── OpenAI provider (optional, disclosed context)
+   ├── Gemini provider (chat only; project context not sent automatically)
    ├── music/MIDI analysis
    ├── project-context snapshot
    └── typed action planner
-          ↓
+          ↓ (future components)
      capability validation
           ↓
      preview + user approval
