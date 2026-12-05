@@ -59,6 +59,13 @@ def get_provider() -> str:
     return "google_gemini"
 
 
+def is_configured() -> bool:
+    """Report whether a key is present, without checking it with Google."""
+    _load_dotenv()
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    return bool(key and key != "your_gemini_api_key_here")
+
+
 def _api_key() -> str:
     _load_dotenv()
     key = os.environ.get("GEMINI_API_KEY", "").strip()
