@@ -107,3 +107,19 @@ class HeartbeatTests(unittest.TestCase):
             self.assertTrue(worker.status()["connected"], worker.status())
         finally:
             worker.stop()
+
+    def test_default_backend_selects_pygame(self):
+        selected = []
+        fake_mido = types.SimpleNamespace(
+            set_backend=selected.append,
+            get_output_names=lambda: [],
+            get_input_names=lambda: [],
+        )
+        worker = MidiBridge()
+        with patch.dict(sys.modules, {"mido": fake_mido}):
+            worker.start()
+            limit = time.monotonic() + 1
+            while not selected and time.monotonic() < limit:
+                time.sleep(0.01)
+            worker.stop()
+        self.assertEqual(selected, ["mido.backends.pygame"])

@@ -79,6 +79,9 @@ class MidiBridge:
         try:
             if self.backend is None:
                 import mido
+                # pygame-ce supplies a PortMidi backend with Windows wheels for
+                # Python 3.13+. Select explicitly; Mido otherwise uses RtMidi.
+                mido.set_backend("mido.backends.pygame")
                 self.backend = mido
         except (ImportError, OSError) as exc:
             with self.lock:

@@ -14,8 +14,8 @@ MannFL AI runs its lightweight desktop interface and local companion bridge on y
 4. From the repository root, install and launch:
 
    ```powershell
-   py -m pip install -e ".[desktop]"
-   py -m mannfl_ai.desktop
+   py -3.13 -m pip install -e ".[desktop]"
+   py -3.13 -m mannfl_ai.desktop
    ```
 
 5. Ask MannFL AI a music-production question. The local bridge sends the conversation to Gemini over HTTPS.
@@ -23,7 +23,7 @@ MannFL AI runs its lightweight desktop interface and local companion bridge on y
 You can also run the browser companion without the desktop shell:
 
 ```powershell
-py -m mannfl_ai.server
+py -3.13 -m mannfl_ai.server
 ```
 
 Then open http://127.0.0.1:8765.

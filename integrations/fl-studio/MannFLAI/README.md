@@ -8,7 +8,7 @@ This prototype replaces the socket-based controller handshake. On this installat
    - `MannFL AI Virtual Port` (companion → FL Studio; reuse the existing port)
    - `MannFL AI Return` (FL Studio → companion; create this second port)
 2. Copy the repository's `integrations/fl-studio/MannFLAI/device_MannFLAI.py` into the FL Studio user-data folder's `Settings\Hardware\MannFLAI` folder, replacing the previous script.
-3. From the repository root, install or update the desktop dependencies: `py -m pip install -e ".[desktop]"`. Start the companion: `py -m mannfl_ai.desktop`. Keep loopMIDI and the companion running.
+3. From the repository root, install or update the desktop dependencies with Python 3.13: `py -3.13 -m pip install -e ".[desktop]"`. Start the companion with the same Python: `py -3.13 -m mannfl_ai.desktop`. Keep loopMIDI and the companion running. The pygame-ce/PortMidi backend has a Windows 64-bit wheel for Python 3.13; the MIDI connection remains unverified on the target machine.
 4. Open FL Studio > Options > MIDI settings. On the **input** list, select `MannFL AI Virtual Port`, enable it, choose `MannFL AI (user)`, and set an unused port number (for example 10). Do not change unrelated controllers.
 5. On the **output** list, select `MannFL AI Return` and set its port number to the **same number** (for example 10). This links the script's output to the return port. Do not enable `MannFL AI Return` as an FL input or route the request port as an FL output; each port has one direction here.
 6. Open View > Script output > Script. Reload the script after adjusting MIDI settings if needed. Look for `linked output assigned: True` and `companion MIDI request received`.
