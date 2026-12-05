@@ -1,46 +1,43 @@
-# Roadmap
+# MannFL AI Roadmap
 
-## 0.3.1 — Local AI runtime
-- [x] Remove OpenAI SDK and cloud API dependency.
-- [x] Add local Ollama chat adapter over loopback HTTP.
-- [x] Use configurable local model (default `qwen3:4b`).
-- [x] Report local runtime/model availability distinctly.
-- [ ] Add UI model picker and runtime health check.
-- [ ] Add friendly model-download/setup wizard.
+## 0.4 — Gemini cloud desktop companion
+- [x] Google Gemini cloud chat adapter.
+- [x] Windows floating desktop companion.
+- [x] Local-only companion bridge.
 
-## 0.4 — Windows floating desktop sidebar
-- [x] Initial desktop webview launcher.
-- [ ] Installer, tray controls, always-on-top and window positioning.
-- [ ] Graceful runtime startup/shutdown and Ollama health indicator.
+## 0.5 / Phase 2.1 — FL Studio connection
+- [x] Local FL Studio heartbeat endpoint.
+- [x] MIDI Controller Script handshake.
+- [x] Read-only metadata snapshot and connection expiry.
+- [ ] Validate script load and heartbeat in user's FL Studio 2026 installation.
+- [ ] Add desktop connection indicator.
 
-## 0.5 — FL Studio connection and read-only context
-- [ ] Verified local handshake and capability manifest.
-- [ ] Read supported transport, tempo, time-signature, channel and Playlist metadata.
-- [ ] Show source and freshness of every context field.
+## Phase 2.2 — Project intelligence
+- [ ] Read supported Playlist track metadata and arrangement markers.
+- [ ] Read supported pattern/channel metadata.
+- [ ] Add context source, freshness and snapshots.
 
-## 0.6 — MIDI and music intelligence
-- [ ] MIDI parse/generate/export and preview.
-- [ ] Chord, scale, rhythm and phrase analysis.
-- [ ] Verified MIDI write-back.
+## Phase 2.3 — MIDI engine
+- [ ] Generate structured MIDI notes.
+- [ ] Preview/export MIDI and verify insertion into FL Studio.
 
-## 0.7 — Sound and plugin control
-- [ ] Native instrument/effect adapters.
-- [ ] Plugin parameter discovery and read/write where exposed.
-- [ ] Third-party adapters tested individually.
+## Phase 2.4 — Playlist engine
+- [ ] Map supported Playlist tracks, clips and bar positions.
+- [ ] Add non-destructive create/move/duplicate operations where verified.
+- [ ] Add preview and bounded autonomous execution.
 
-## 0.8 — Playlist, automation and mixing
-- [ ] Song-section/bar map.
-- [ ] Supported Playlist clip operations.
-- [ ] Supported automation and mixer operations.
-- [ ] Preview, approval, execution and state verification.
+## Phase 2.5 — Sound, plugins and mixing
+- [ ] Discover supported plugin parameters.
+- [ ] Add allowlisted parameter and mixer operations.
 
-## 1.0 — AI co-producer beta
-- [ ] End-to-end planning and verified execution.
-- [ ] User-configurable approval policy.
-- [ ] Action logs, snapshots and recovery workflow.
+## Phase 2.6 — Autonomous agent
+- [ ] Typed action plans and deterministic validation.
+- [ ] Permission policy, action log, snapshots and recovery.
+- [ ] Approval for destructive actions and project-file overwrites.
 
-## Product principles
-- Local-first inference by default; no cloud inference unless separately and explicitly opted into in a future release.
-- No silent edits or arbitrary model-generated code execution.
-- Capability discovery before DAW actions.
-- No claim of success without verification from FL Studio.
+## Safety principles
+- Gemini proposes; deterministic local code validates and executes.
+- Never execute arbitrary model-generated Python.
+- Autonomous actions are allowlisted, bounded and logged.
+- Destructive actions require explicit approval.
+- Report success only after FL Studio state is verified.
