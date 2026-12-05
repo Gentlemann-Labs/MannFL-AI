@@ -6,10 +6,12 @@ from urllib.parse import urlparse
 from .ai import AIConfigurationError, AIProviderError, generate_reply, get_model, get_provider, is_configured
 from .midi_bridge import bridge
 from .references import list_references, get_reference, save_reference
+from .listening import list_outputs, OutputRecorder
 
 MAX_BODY, MAX_TEXT, MAX_HISTORY = 24 * 1024, 4000, 12
 WEB = Path(__file__).parent / "web" / "index.html"
 SESSIONS = {}
+recorder = OutputRecorder(bridge.status)
 def fl_status():
     return bridge.status()
 
@@ -61,6 +63,10 @@ class Handler(BaseHTTPRequestHandler):
                 "ai_provider":get_provider(),"model":get_model(),"fl_studio_connected":fl_status()["connected"]})
         elif path=="/api/v1/context": self.send_json(200,context())
         elif path=="/api/v1/fl/status": self.send_json(200,fl_status())
+        elif path=="/api/v1/listen/outputs":
+            try: self.send_json(200,{"outputs":list_outputs()})
+            except (OSError,RuntimeError) as e: self.send_json(503,{"error":str(e)})
+        elif path=="/api/v1/listen/status": self.send_json(200,recorder.status())
         elif path=="/api/v1/references":
             try: self.send_json(200,{"references":list_references()})
             except (OSError, ValueError) as e: self.send_json(500,{"error":str(e)})
@@ -73,6 +79,33 @@ class Handler(BaseHTTPRequestHandler):
         expected = "http://127.0.0.1:%s" % self.server.server_address[1]
         if origin and origin != expected:
             self.send_json(403,{"error":"Origin is not allowed."}); return
+        if path in ("/api/v1/listen/start", "/api/v1/listen/stop", "/api/v1/listen/clear"):
+            try:
+                p=self.read_body()
+                if not isinstance(p,dict): raise ValueError("Expected a JSON object")
+                if path.endswith("/start"): recorder.start(p.get("device_id"))
+                elif path.endswith("/stop"): recorder.stop()
+                else: recorder.clear()
+                self.send_json(200,recorder.status())
+            except (ValueError,RuntimeError,UnicodeDecodeError,json.JSONDecodeError) as e: self.send_json(400,{"error":str(e)})
+            return
+        if path=="/api/v1/listen":
+            try:
+                p=self.read_body()
+                if not isinstance(p,dict): raise ValueError("Expected a JSON object")
+                question=p.get("text")
+                if not isinstance(question,str) or not question.strip() or len(question)>MAX_TEXT: raise ValueError("Enter a question of up to 4000 characters")
+                ref_id=p.get("reference_id")
+                if ref_id is not None and (not isinstance(ref_id,str) or len(ref_id)>100): raise ValueError("Invalid reference")
+                ref=get_reference(ref_id) if ref_id else None
+                if ref_id and not ref: raise ValueError("Reference not found")
+                audio,details=recorder.audio()
+                reply=generate_reply([{"role":"user","content":question.strip()}], reference=ref, audio=audio)
+                self.send_json(200,{"reply":reply,"capture":details})
+            except (UnicodeDecodeError,json.JSONDecodeError,ValueError,TypeError) as e: self.send_json(400,{"error":str(e)})
+            except AIConfigurationError as e: self.send_json(503,{"error":str(e)})
+            except (AIProviderError,OSError,RuntimeError) as e: self.send_json(502,{"error":str(e)})
+            return
         if path=="/api/v1/snapshot":
             try:
                 self.read_body()
@@ -132,7 +165,7 @@ def run_server(port=8765):
     print("Local bridge binds only to 127.0.0.1. Press Ctrl+C to stop.")
     try: server.serve_forever()
     except KeyboardInterrupt: print("\nStopping MannFL AI...")
-    finally: bridge.stop(); server.server_close()
+    finally: recorder.stop(); bridge.stop(); server.server_close()
 
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--port",type=int,default=8765)

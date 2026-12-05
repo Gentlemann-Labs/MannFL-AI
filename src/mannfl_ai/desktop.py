@@ -5,7 +5,7 @@ import threading
 import time
 from http.server import ThreadingHTTPServer
 
-from .server import Handler
+from .server import Handler, recorder
 from .midi_bridge import bridge
 
 
@@ -34,6 +34,7 @@ def main():
         )
         webview.start()
     finally:
+        recorder.stop()
         bridge.stop()
         server.shutdown()
         server.server_close()

@@ -1,21 +1,17 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MannFL AI</title><style>
-:root{color-scheme:dark;font-family:Segoe UI,Arial,sans-serif;background:#101114;color:#f4f3f8}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#29243d,transparent 38%),#101114}
-main{width:min(820px,calc(100% - 32px));margin:6vh auto}header{margin-bottom:24px}
-.eyebrow{color:#b5a5ff;font-size:12px;letter-spacing:.15em;text-transform:uppercase;font-weight:700}
-h1{font-size:44px;letter-spacing:-.04em;margin:8px 0}.muted{color:#aaaab5;line-height:1.6}
-.panel{background:#1a1b22;border:1px solid #363640;border-radius:15px;padding:20px;margin:14px 0}
-.status{display:flex;align-items:center;gap:10px;font-weight:700}.dot{width:10px;height:10px;border-radius:50%;background:#d8ad58}.dot.ok{background:#62d49a}
-.meta{font-size:12px;color:#a7a7b2;margin-top:8px}.chat{display:flex;flex-direction:column;gap:12px;max-height:48vh;overflow:auto;margin:14px 0}
-.bubble{padding:13px 15px;border-radius:12px;white-space:pre-wrap;line-height:1.55;overflow-wrap:anywhere}
-.user{background:#30294b;align-self:flex-end;max-width:90%}.assistant{background:#24252d;align-self:stretch}
-textarea{width:100%;min-height:85px;resize:vertical;background:#111218;color:white;border:1px solid #454550;border-radius:9px;padding:12px;font:inherit}
-button{margin-top:10px;padding:11px 18px;border:0;border-radius:8px;background:#b5a5ff;color:#171421;font-weight:800;cursor:pointer}
-button:disabled{opacity:.5;cursor:wait}.warning{font-size:12px;color:#d7bd7a;margin-top:10px}
-input,select{width:100%;margin-top:7px;padding:10px;background:#111218;color:white;border:1px solid #454550;border-radius:9px;font:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#c8c6d7}label{display:block;margin-top:12px}
-footer{font-size:12px;color:#81818d;line-height:1.6;margin-top:18px}
+:root{color-scheme:dark;font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:13px;color:#d7d5d1;background:#292c2d}
+*{box-sizing:border-box}body{margin:0;background:#292c2d}main{max-width:840px;margin:0 auto;padding:12px}
+header{padding:8px 10px;background:#353839;border:1px solid #4b4f4f;border-radius:4px}.eyebrow{color:#d7a365;font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+h1{font-size:20px;line-height:1.1;margin:5px 0;color:#eeeae3}h2{font-size:14px;color:#ece8e1;margin:0 0 9px}.muted{color:#b9b9b1;line-height:1.45}
+.panel{background:#343738;border:1px solid #4b5050;border-radius:4px;padding:11px;margin:9px 0;box-shadow:inset 0 1px #535656}
+.status{display:flex;align-items:center;gap:8px;font-weight:600}.dot{width:8px;height:8px;border-radius:50%;background:#d99b62}.dot.ok{background:#9ac26f}
+.meta{font-size:12px;color:#b7bbb4;margin-top:5px}.chat{display:flex;flex-direction:column;gap:8px;max-height:260px;overflow:auto;margin:8px 0}
+.bubble{padding:8px 10px;border-radius:3px;white-space:pre-wrap;line-height:1.45;overflow-wrap:anywhere}.user{background:#535247;align-self:flex-end;max-width:90%}.assistant{background:#282b2b;align-self:stretch}
+textarea,input,select{width:100%;margin-top:5px;padding:8px;background:#242727;color:#eee;border:1px solid #555b58;border-radius:3px;font:inherit}textarea{min-height:72px;resize:vertical}
+button{margin:7px 5px 0 0;padding:7px 10px;border:1px solid #686b64;border-radius:3px;background:linear-gradient(#555b57,#424744);color:#f0eee9;font:inherit;cursor:pointer}button:hover{border-color:#cf9963}button:disabled{opacity:.5;cursor:wait}
+.warning{font-size:11px;color:#d8b68a;margin-top:9px;line-height:1.45}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#c6c9bf}label{display:block;margin-top:10px}footer{font-size:11px;color:#a5aaa1;line-height:1.5;margin-top:12px}
 </style></head><body><main>
 <header><div class="eyebrow">Gentlemann Labs presents</div><h1>MannFL AI</h1>
 <div class="muted">Your AI music-production companion.</div></header>
@@ -27,10 +23,12 @@ footer{font-size:12px;color:#81818d;line-height:1.6;margin-top:18px}
 <label for="reference-name">Reference name</label><input id="reference-name" maxlength="80" placeholder="e.g. Vocal mix reference">
 <button id="save-reference">Save current project as reference</button>
 <label for="reference">Reference for analysis</label><select id="reference"><option value="">No reference</option></select>
-<label for="audio">Audio clip (WAV or MP3, up to 4 MB)</label><input id="audio" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg">
+<label for="output-device">Windows output to listen to</label><select id="output-device"><option value="">Loading output devices…</option></select><button id="refresh-outputs">Refresh outputs</button>
 <label for="analysis-question">What would you like to learn?</label><textarea id="analysis-question" placeholder="Describe this clip and suggest ideas based on my reference project."></textarea>
-<div class="warning">Analyze sends your question and selected reference details and/or audio to Google Gemini. Model availability, usage limits and charges depend on your account.</div>
-<button id="analyze">Analyze with Gemini</button><pre id="analysis-result"></pre></section>
+<div class="meta" id="recorder-status">Recorder off</div>
+<button id="record-start">Arm recorder</button><button id="record-stop">Stop recorder</button><button id="record-clear">Clear audio</button>
+<div class="warning">When armed, records up to the last 30 seconds while FL Studio is playing. The selected Windows output can also contain other applications. Audio stays in memory until you analyze it; analysis sends it to Gemini.</div>
+<button id="analyze">Analyze recorded audio</button><pre id="analysis-result"></pre></section>
 <section class="panel"><div id="chat" class="chat"><div class="bubble assistant">Hey! I'm MannFL AI. Ask me about songwriting, arrangement, sound design, mixing, music theory or FL Studio workflows.</div></div>
 <label for="message">Message MannFL AI</label><textarea id="message" maxlength="4000" placeholder="Ask your co-producer…"></textarea>
 <button id="send">Send message</button><div class="warning">Messages are sent to Google Gemini and API usage may incur charges. Do not enter passwords or secrets here.</div></section>
@@ -43,8 +41,13 @@ async function post(path,payload){const r=await fetch(path,{method:'POST',header
 async function loadReferences(){const r=await fetch('/api/v1/references');const d=await r.json();if(!r.ok)throw Error(d.error||'Could not load references');const select=el('reference');const selected=select.value;select.replaceChildren(new Option('No reference',''));for(const ref of d.references)select.add(new Option(ref.name+' · '+ref.captured_at,ref.id));select.value=selected}
 el('snapshot').onclick=async()=>{el('snapshot').disabled=true;try{const d=await post('/api/v1/snapshot',{});el('snapshot-result').textContent=JSON.stringify(d.snapshot,null,2)}catch(e){el('snapshot-result').textContent=e.message}finally{el('snapshot').disabled=false}};
 el('save-reference').onclick=async()=>{el('save-reference').disabled=true;try{const d=await post('/api/v1/references',{name:el('reference-name').value});el('snapshot-result').textContent='Saved '+d.reference.name+'\n'+JSON.stringify(d.reference.snapshot,null,2);await loadReferences();el('reference').value=d.reference.id}catch(e){el('snapshot-result').textContent=e.message}finally{el('save-reference').disabled=false}};
-function fileBase64(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Could not read the audio file'));reader.onload=()=>resolve(reader.result.split(',')[1]);reader.readAsDataURL(file)})}
-el('analyze').onclick=async()=>{el('analyze').disabled=true;el('analysis-result').textContent='Analyzing…';try{const f=el('audio').files[0];let audio=null;if(f){if(f.size>4*1024*1024)throw Error('Audio must be 4 MB or smaller');const ext=f.name.toLowerCase();const mime=ext.endsWith('.wav')?'audio/wav':ext.endsWith('.mp3')?'audio/mpeg':null;if(!mime)throw Error('Choose a WAV or MP3 file');audio={mime_type:mime,data:await fileBase64(f)}}const d=await post('/api/v1/analyze',{text:el('analysis-question').value,reference_id:el('reference').value||null,audio});el('analysis-result').textContent=d.reply}catch(e){el('analysis-result').textContent=e.message}finally{el('analyze').disabled=false}};
+async function loadOutputs(){const r=await fetch('/api/v1/listen/outputs');const d=await r.json();if(!r.ok)throw Error(d.error||'Could not list outputs');const s=el('output-device');s.replaceChildren(new Option('Select the output used by FL Studio',''));for(const device of d.outputs)s.add(new Option(device.name,device.id));}
+el('refresh-outputs').onclick=()=>loadOutputs().catch(e=>{el('analysis-result').textContent=e.message});
+async function recorderStatus(){const r=await fetch('/api/v1/listen/status');const d=await r.json();el('recorder-status').textContent=d.detail+' · '+d.seconds_buffered+' s buffered'}
+el('record-start').onclick=async()=>{try{await post('/api/v1/listen/start',{device_id:el('output-device').value});await recorderStatus()}catch(e){el('recorder-status').textContent=e.message}};
+el('record-stop').onclick=async()=>{try{await post('/api/v1/listen/stop',{});await recorderStatus()}catch(e){el('recorder-status').textContent=e.message}};
+el('record-clear').onclick=async()=>{try{await post('/api/v1/listen/clear',{});await recorderStatus()}catch(e){el('recorder-status').textContent=e.message}};
+el('analyze').onclick=async()=>{el('analyze').disabled=true;el('analysis-result').textContent='Asking Gemini…';try{const d=await post('/api/v1/listen',{text:el('analysis-question').value,reference_id:el('reference').value||null});el('analysis-result').textContent=d.reply}catch(e){el('analysis-result').textContent=e.message}finally{el('analyze').disabled=false}};
 async function refresh(){try{const [h,c]=await Promise.all([fetch('/health').then(r=>r.json()),fetch('/api/v1/context').then(r=>r.json())]);
 el('dot').classList.add('ok');el('status').textContent='Local companion is running';
 el('model').textContent=c.ai_configured?'Gemini key present (not verified) · Model: '+c.model:'Gemini API key not found · Configure GEMINI_API_KEY';
@@ -58,5 +61,5 @@ catch(e){addBubble('I could not complete that request: '+e.message,'assistant')}
 finally{el('send').disabled=false;el('send').textContent='Send message';el('message').focus()}}
 el('send').addEventListener('click',send);
 el('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
-refresh();loadReferences().catch(e=>{el('snapshot-result').textContent=e.message});setInterval(refresh,3000);
+refresh();loadReferences().catch(e=>{el('snapshot-result').textContent=e.message});loadOutputs().catch(e=>{el('analysis-result').textContent=e.message});recorderStatus().catch(()=>{});setInterval(refresh,3000);setInterval(()=>recorderStatus().catch(()=>{}),2000);
 </script></body></html>

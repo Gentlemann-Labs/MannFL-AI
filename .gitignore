@@ -12,6 +12,7 @@ venv/
 .ruff_cache/
 dist/
 build/
+build-vst/
 *.egg-info/
 
 # Editors / OS

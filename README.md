@@ -48,7 +48,7 @@ The read-only connection uses two loopMIDI ports rather than a socket from the F
 
 ## Reference projects and audio
 
-Capture a limited, read-only snapshot of the open FL Studio project, save it locally as a reference, and analyze a selected WAV or MP3 clip with Gemini. This prototype needs validation in FL Studio and with a real audio-capable Gemini model. See [reference and audio setup](docs/REFERENCE_AND_AUDIO.md).
+Capture a limited, read-only snapshot of the open FL Studio project and save it locally as a reference. An experimental recorder buffers up to 30 seconds of the selected Windows output during FL Studio playback and can send it to an audio-capable Gemini model without a manual export. Windows audio capture and Gemini integration require testing. See [reference and audio setup](docs/REFERENCE_AND_AUDIO.md).
 
 ## Current status
 
@@ -77,3 +77,5 @@ MannFL AI is intended to become an AI co-producer that can assist with MIDI, sou
 ## License and disclaimer
 
 MIT License. MannFL AI is independent and is not affiliated with, endorsed by, or sponsored by Image-Line or Google. FL Studio is a product and trademark of Image-Line.
+
+An experimental VST3 window and output recorder are described in [FL plugin and recorder](docs/FL_PLUGIN_RECORDER.md). The VST3 source must be built and tested before it can be installed.

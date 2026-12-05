@@ -12,15 +12,18 @@ This is the first working reference workflow. It is a read-only prototype; testi
 
 Use **Preview current project** to request a snapshot, or enter a name and use **Save current project as reference**. Saving requests a fresh snapshot and stores it under `%LOCALAPPDATA%\MannFLAI\references.json`, outside the repository. Snapshots contain project title, tempo, counts, up to eight channel names / exposed instrument names, and up to six pattern names. Data can be missing or further truncated to fit one MIDI message. Plugin parameter values, full playlist, MIDI notes, files, and actual audio are not captured. The snapshot reflects the project at capture time and may become stale. The library currently supports up to 100 entries; there is no in-app delete yet.
 
-## Listening and analysis
+## Listening to the active output (experimental)
 
-Select a saved reference and/or a short WAV or MP3 (maximum 4 MB), enter a question, and click **Analyze with Gemini**. That action sends the selected reference, question, and clip to Google. The reference and/or clip are sent only for that analysis; clips and replies are not saved in the reference library. Pick a model supporting audio input in your Gemini project and verify account quota and cost. Model availability and responses vary. The app uses inline requests and does not yet support large audio, Google file uploads, live listening, local loudness/stereo measurements, or saved audio attachments. This is not model training.
+Install or update with `py -3.13 -m pip install -e ".[desktop]"`. Select the Windows output matching FL Studio ASIO's output and arm the recorder. The app buffers up to 30 seconds while FL Studio is playing. Click **Analyze recorded audio** to send the buffered audio and selected reference to Gemini. No manual export is needed. Windows loopback includes all applications using that output, not just FL Studio. Test with your exact output and audio driver; exclusive-mode paths may not be capturable. The audio is not stored as a file.
+
+The current desktop dashboard runs separately; experimental VST3 window source is included but has not been built or tested. The reference is a bounded snapshot, and plugin settings and individual stems are not read. Model support and quota must be validated using the user's account. The backend has not been tested on the user's Windows machine. Buffered audio is sent to Google's API when Analyze is pressed.
 
 ## Troubleshooting
 
 - A timeout when capturing: verify the new FL controller script is installed and reloaded, the MIDI connection is active, and check Script output for snapshot errors.
 - Blank fields: the FL API may not expose a field or the bounded snapshot may truncate it. Do not assume absent entries are absent in the project.
-- Gemini error: verify API key, audio-model support, quota, clip size and network; no real Gemini calls are covered by the simulated tests.
+- Gemini error: verify API key, audio-model support, quota and network; no real Gemini calls are covered by the simulated tests.
+- Silence: play the project and ensure the selected Windows output matches the output shown in FL Studio ASIO panel. Other apps on that output will also be captured.
 - To remove saved references for now, close the app and edit or delete `%LOCALAPPDATA%\MannFLAI\references.json` after keeping any references you want.
 
 Gemini is a cloud service. The app cannot guarantee that its qualitative comments or inferred plugin purposes are correct. Verify important conclusions against FL Studio and trusted audio tools.
