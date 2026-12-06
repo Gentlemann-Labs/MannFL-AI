@@ -9,6 +9,9 @@ import transport
 # A dedicated loopMIDI input receives a reserved channel-16 CC request.
 # Responses use a private/non-commercial SysEx identifier (7D).
 _first_request = True
+_page_index = 0
+_inspect_track = 0
+_inspect_slot = 0
 
 
 def _count(fn):
@@ -30,11 +33,23 @@ def OnInit():
 
 
 def OnMidiMsg(event):
-    global _first_request
+    global _first_request, _page_index, _inspect_track, _inspect_slot
     # Reserved request: control change 119 on channel 16; value is request ID.
-    if (event.status & 0xFF) != 0xBF or event.data1 not in (118, 119):
+    if (event.status & 0xFF) != 0xBF or event.data1 not in (110, 111, 112, 113, 114, 115, 116, 117, 118, 119):
         return
     event.handled = True
+    if event.data1 == 110:
+        _inspect_track = event.data2 & 0x7F
+        return
+    if event.data1 == 111:
+        _inspect_slot = event.data2 & 0x7F
+        return
+    if event.data1 == 117:
+        _page_index = event.data2 & 0x7F
+        return
+    if event.data1 in (112, 113, 114, 115, 116):
+        _read_page(event.data1, _page_index, event.data2 & 0x7F)
+        return
     if event.data1 == 118:
         _snapshot(event.data2 & 0x7F)
         return
@@ -63,6 +78,108 @@ def _value(fn, fallback=None):
         return fn()
     except Exception:
         return fallback
+
+
+def _compact_text(value, limit=50):
+    # Bound the JSON-escaped representation, not just character count. Names
+    # can contain unicode and all MIDI SysEx data must stay below 850 bytes.
+    if value is None:
+        return None
+    import json
+    text = str(value)[:256]
+    while text and len(json.dumps(text, ensure_ascii=True)) > limit:
+        text = text[:-1]
+    return text
+
+
+def _read_page(kind, page, nonce):
+    """Read one small page of public metadata without editing the session."""
+    try:
+        import playlist
+        import plugins
+        import patterns
+        import json
+        if not device.isAssigned():
+            return
+        items = []
+        if kind == 112:
+            # One mixer effect's exposed parameters; no setters are called.
+            import math
+            track, slot = _inspect_track, _inspect_slot
+            valid = _value(lambda: bool(plugins.isValid(track, slot)))
+            name = _value(lambda: plugins.getPluginName(track, slot)) if valid else None
+            total = _value(lambda: int(plugins.getParamCount(track, slot))) if valid else None
+            if total is not None and total >= 0:
+                for i in range(page * 4, min(page * 4 + 4, total)):
+                    pname = _value(lambda: plugins.getParamName(i, track, slot))
+                    value = _value(lambda: float(plugins.getParamValue(i, track, slot)))
+                    if value is not None and not math.isfinite(value):
+                        value = None
+                    display = _value(lambda: plugins.getParamValueString(i, track, slot))
+                    items.append({'index':i, 'name':_compact_text(pname), 'normalized_value':value,
+                                  'display_value':_compact_text(display)})
+            payload = {'kind':kind, 'page':page, 'track':track, 'slot':slot,
+                       'plugin_name':_compact_text(name), 'valid':valid, 'total':total, 'items':items}
+            if valid is False:
+                payload['error'] = 'No plugin at this Mixer slot'
+            elif valid is None or total is None or total < 0:
+                payload['error'] = 'Plugin or parameter count unavailable'
+        elif kind == 113:
+            total = _value(lambda: int(patterns.patternCount()))
+            start, size = page * 4 + 1, 4
+            if total is not None:
+                for i in range(start, min(start + size, total + 1)):
+                    name = _value(lambda: patterns.getPatternName(i))
+                    items.append({"index": i, "name": str(name)[:40] if name is not None else None})
+        elif kind == 114:
+            total = _value(lambda: int(channels.channelCount(1)))
+            start, size = page * 4, 4
+            if total is not None:
+                for i in range(start, min(start + size, total)):
+                    name = _value(lambda: channels.getChannelName(i, True))
+                    plug = _value(lambda: plugins.getPluginName(i, -1, 0, True))
+                    items.append({"index": i, "name": str(name)[:40] if name is not None else None,
+                                  "plugin": str(plug)[:40] if plug is not None else None,
+                                  "mixer_track": _value(lambda: channels.getTargetFxTrack(i, True))})
+        elif kind == 115:
+            count = _value(lambda: int(mixer.getTrackCount()))
+            total = count + 1 if count is not None else None
+            start, size = page, 1
+            if total is not None and start < total:
+                name = _value(lambda: mixer.getTrackName(start))
+                effects = []
+                effects_unavailable = False
+                for slot in range(10):
+                    valid = _value(lambda: plugins.isValid(start, slot))
+                    if valid is None:
+                        effects_unavailable = True
+                    elif valid:
+                        effect = _value(lambda: plugins.getPluginName(start, slot))
+                        effects.append({"slot": slot + 1, "name": str(effect)[:35] if effect is not None else None})
+                items.append({"index": start, "name": str(name)[:40] if name is not None else None,
+                              "volume": _value(lambda: mixer.getTrackVolume(start)),
+                              "pan": _value(lambda: mixer.getTrackPan(start)), "effects": effects,
+                              "effects_unavailable": effects_unavailable})
+        else:
+            total = _value(lambda: int(playlist.trackCount()))
+            start, size = page * 4 + 1, 4
+            if total is not None:
+                for i in range(start, min(start + size, total + 1)):
+                    name = _value(lambda: playlist.getTrackName(i))
+                    items.append({"index": i, "name": str(name)[:40] if name is not None else None,
+                                  "muted": _value(lambda: bool(playlist.isTrackMuted(i)))})
+        if kind != 112:
+            payload = {"kind": kind, "page": page, "total": total, "items": items}
+        encoded = json.dumps(payload, ensure_ascii=True, separators=(',', ':')).encode('ascii')
+        if len(encoded) > 850:
+            payload = {"kind": kind, "page": page, "total": total, "items": [],
+                       "error": "Page exceeds MIDI message size; reduce long names"}
+            if kind == 112:
+                payload.update(track=track, slot=slot)
+            encoded = json.dumps(payload, ensure_ascii=True, separators=(',', ':')).encode('ascii')
+        device.midiOutSysex(bytes([0xF0, 0x7D, 77, 70, 76, 51, nonce]) + encoded + bytes([0xF7]))
+    except Exception as exc:
+        print("MannFL AI: metadata page failed: %s: %s" % (type(exc).__name__, exc))
 
 
 def _snapshot(nonce):

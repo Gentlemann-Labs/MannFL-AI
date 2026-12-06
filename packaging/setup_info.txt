@@ -1,0 +1,7 @@
+Before installing or updating MannFL AI, close FL Studio and the MannFL AI companion. Setup does not automatically close them. If files are still in use, setup may be unable to replace them.
+
+MannFL installs a per-user VST3 effect and a bundled companion. The companion includes its own runtime; you do not need to install Python separately. FL Studio may need to scan the per-user VST3 folder before the plugin appears.
+
+An optional task can install or replace the MannFL AI MIDI controller in the default FL Studio user-data folder. It is unchecked by default because it replaces an existing script at that location. If your FL Studio user-data folder is custom, copy the controller there manually. You will still need to configure the virtual MIDI ports in FL Studio and the companion; no virtual MIDI driver is bundled.
+
+A Gemini API key and an available audio-capable model are required for Gemini chat and audio analysis. Audio and other selected context are sent to Gemini only when requested from the app. Setup does not create or overwrite a key, delete your projects, or configure cloud billing.

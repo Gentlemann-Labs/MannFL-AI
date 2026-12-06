@@ -24,6 +24,7 @@ class HeartbeatTests(unittest.TestCase):
             "mixer": types.SimpleNamespace(getTrackCount=lambda: 125),
             "patterns": types.SimpleNamespace(patternCount=lambda: 1, getPatternName=lambda index: "Intro"),
             "plugins": types.SimpleNamespace(getPluginName=lambda *args: "FLEX"),
+            "playlist": types.SimpleNamespace(trackCount=lambda: 5, getTrackName=lambda i: "Track %s" % i, isTrackMuted=lambda i: False),
         }
         self.patch = patch.dict(sys.modules, modules)
         self.patch.start()
@@ -91,6 +92,35 @@ class HeartbeatTests(unittest.TestCase):
         self.assertEqual(self.bridge.snapshot_result["tempo"], 128.0)
         self.assertEqual(self.bridge.snapshot_result["channels"][0]["plugin"], "FLEX")
 
+    def test_pages_capture_channel_and_playlist_metadata(self):
+        self.script.channels.getChannelName = lambda i, global_index: "Channel %s" % i
+        self.script.channels.getTargetFxTrack = lambda i, global_index: i
+        self.script.OnMidiMsg(types.SimpleNamespace(status=0xBF, data1=117, data2=1, handled=False))
+        self.script.OnMidiMsg(types.SimpleNamespace(status=0xBF, data1=116, data2=33, handled=False))
+        self.bridge.page_request = {"kind":116,"page":1,"token":33,"sent":True}
+        msg=types.SimpleNamespace(type="sysex",data=self.output[-1][1:-1])
+        self.assertTrue(self.bridge._accept(msg))
+        self.assertEqual(self.bridge.page_result["items"][0]["name"], "Track 5")
+        self.assertEqual(self.bridge.page_result["total"], 5)
+
+    def test_full_scan_collects_all_pages_and_reports_partial(self):
+        def page(kind,index,timeout):
+            sizes={114:(9,4),115:(2,1),116:(5,4),113:(7,4)}
+            total,size=sizes[kind]
+            return {"kind":kind,"page":index,"total":total,
+                    "items":[{"index": i} for i in range(index*size,min(index*size+size,total))]}
+        with patch.object(self.bridge,'_capture_summary',return_value={'tempo':120}), patch.object(self.bridge,'_capture_page',side_effect=page):
+            result=self.bridge.capture_snapshot()
+        self.assertEqual(len(result['channels']),9)
+        self.assertEqual(len(result['mixer_tracks']),2)
+        self.assertEqual(len(result['playlist_tracks']),5)
+        self.assertEqual(len(result['patterns']),7)
+        self.assertTrue(result['coverage']['channels']['complete'])
+        with patch.object(self.bridge,'_capture_summary',return_value={}), patch.object(self.bridge,'_capture_page',side_effect=RuntimeError('offline')):
+            result=self.bridge.capture_snapshot()
+        self.assertFalse(result['coverage']['channels']['complete'])
+        self.assertEqual(result['coverage']['channels']['reason'],'offline')
+
     def test_worker_polls_and_consumes_reply(self):
         from collections import deque
         queue = deque()
@@ -124,6 +154,45 @@ class HeartbeatTests(unittest.TestCase):
             self.assertTrue(worker.status()["connected"], worker.status())
         finally:
             worker.stop()
+
+    def test_worker_round_trip_complete_project_scan(self):
+        from collections import deque
+        queue=deque()
+        self.script.device.midiOutSysex=lambda raw: queue.append(types.SimpleNamespace(type='sysex',data=raw[1:-1]))
+        self.script.general.getProjectTitle=lambda:'Demo'
+        self.script.channels.channelCount=lambda flag:5
+        self.script.channels.getChannelName=lambda i, global_index:'Channel %s'%i
+        self.script.channels.getTargetFxTrack=lambda i, global_index:i
+        self.script.mixer.getTrackCount=lambda:2
+        self.script.mixer.getTrackName=lambda i:'Mixer %s'%i
+        self.script.mixer.getTrackVolume=lambda i:0.5
+        self.script.mixer.getTrackPan=lambda i:0.0
+        self.script.mixer.getCurrentTempo=lambda:120.0
+        sys.modules['plugins'].isValid=lambda i, slot: slot==0
+        class Port:
+            def __enter__(self): return self
+            def __exit__(self,*args): return False
+            def iter_pending(self):
+                while queue: yield queue.popleft()
+            def send(port_self,msg):
+                self.script.OnMidiMsg(types.SimpleNamespace(status=0xBF,data1=msg.control,data2=msg.value,handled=False))
+        class Backend:
+            def get_input_names(self): return ['MannFL AI Return']
+            def get_output_names(self): return ['MannFL AI Virtual Port']
+            def open_input(self,name): return Port()
+            def open_output(self,name): return Port()
+            def Message(self,kind,**kwargs): return types.SimpleNamespace(**kwargs)
+        worker=MidiBridge(Backend()); worker.start()
+        try:
+            limit=time.monotonic()+2
+            while not worker.status()['connected'] and time.monotonic()<limit: time.sleep(.01)
+            self.assertTrue(worker.status()['connected'])
+            result=worker.capture_snapshot(timeout=2)
+            self.assertEqual(len(result['channels']),5)
+            self.assertEqual(len(result['mixer_tracks']),3)
+            self.assertEqual(len(result['playlist_tracks']),5)
+            self.assertTrue(all(x['complete'] for x in result['coverage'].values()))
+        finally: worker.stop()
 
     def test_default_backend_selects_pygame(self):
         selected = []

@@ -5,8 +5,52 @@ import io
 import threading
 import wave
 
+from .harmony import analyze_harmony
+from .deep_analysis import analyze_samples
+
 RATE = 44100
 MAX_SECONDS = 30
+
+
+def measure_mix(samples, np):
+    """Measure the recorded stereo output; never infer individual source levels."""
+    if samples.ndim != 2 or samples.shape[1] != 2 or not len(samples) or not np.isfinite(samples).all():
+        raise ValueError("Invalid stereo audio")
+    data = samples.astype(np.float64, copy=False)
+    def db(value):
+        return round(float(20 * np.log10(value)), 1) if value > 0 else None
+    left, right = data[:, 0], data[:, 1]
+    rms = lambda x: float(np.sqrt(np.mean(x * x)))
+    peak = float(np.max(np.abs(data)))
+    ac_l, ac_r = left - np.mean(left), right - np.mean(right)
+    denominator = float(np.sqrt(np.sum(ac_l * ac_l) * np.sum(ac_r * ac_r)))
+    correlation = round(float(np.clip(np.sum(ac_l * ac_r) / denominator, -1, 1)), 3) if denominator > 1e-12 else None
+    # Average Hann-windowed spectra in non-overlapping blocks. Ratios are
+    # relative to 20 Hz–20 kHz and are not a frequency-response measurement.
+    length = 8192
+    window = np.hanning(length)
+    frequencies = np.fft.rfftfreq(length, 1 / RATE)
+    bands = [(20, 250), (250, 4000), (4000, 20000)]
+    powers = np.zeros(3, dtype=np.float64)
+    for offset in range(0, len(data), length):
+        block = data[offset:offset + length]
+        if len(block) < 2:
+            continue
+        framed = np.zeros((length, 2), dtype=np.float64)
+        framed[:len(block)] = block
+        spectrum = np.abs(np.fft.rfft(framed * window[:, None], axis=0)) ** 2
+        for i, (low, high) in enumerate(bands):
+            powers[i] += np.sum(spectrum[(frequencies >= low) & (frequencies < high)])
+    total = float(np.sum(powers))
+    ratios = [round(float(x / total * 100), 1) for x in powers] if total > 1e-20 else [None] * 3
+    return {"source": "Selected Windows stereo output; may include other applications",
+            "duration_seconds": round(len(data) / RATE, 2), "sample_rate_hz": RATE,
+            "sample_peak_dbfs": db(peak), "stereo_rms_dbfs": db(rms(data)),
+            "left_rms_dbfs": db(rms(left)), "right_rms_dbfs": db(rms(right)),
+            "samples_at_or_above_full_scale_percent": round(float(np.mean(np.abs(data) >= 1.0) * 100), 4),
+            "left_right_correlation": correlation,
+            "band_energy_percent": {"low_20_250_hz": ratios[0], "mid_250_4000_hz": ratios[1], "high_4000_20000_hz": ratios[2]},
+            "limitations": "Whole output mix only; sample peak not true peak; unweighted RMS is not LUFS; band energy is relative, not a diagnosis or individual-track level."}
 
 
 def _backend():
@@ -97,13 +141,21 @@ class OutputRecorder:
                 self.recording = False
                 self.detail = "Recorder error: %s" % exc
 
-    def audio(self):
+    def _samples(self):
         _, np = _backend()
         with self.lock:
             chunks = list(self.chunks)
         if not chunks:
             raise ValueError("No audio captured yet. Arm the recorder and play FL Studio.")
         samples = np.concatenate(chunks, axis=0)
+        return samples, np
+
+    def measure(self):
+        samples, np = self._samples()
+        return measure_mix(samples, np)
+
+    def audio(self):
+        samples, np = self._samples()
         peak = float(np.max(np.abs(samples)))
         if peak < 0.00001:
             raise ValueError("Captured output is silent. Check the selected Windows output.")
@@ -114,4 +166,7 @@ class OutputRecorder:
             wav.setsampwidth(2)
             wav.setframerate(RATE)
             wav.writeframes(pcm)
-        return {"mime_type":"audio/wav", "data":base64.b64encode(buff.getvalue()).decode('ascii')}, {"peak":round(peak,5), "seconds":round(len(samples)/RATE,2)}
+        measurements = measure_mix(samples, np)
+        measurements['harmony_estimates'] = analyze_harmony(samples, RATE, np)
+        measurements['signal_details'] = analyze_samples(samples, RATE)
+        return {"mime_type":"audio/wav", "data":base64.b64encode(buff.getvalue()).decode('ascii')}, measurements

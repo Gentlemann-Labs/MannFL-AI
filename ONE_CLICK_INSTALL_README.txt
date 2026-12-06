@@ -1,0 +1,14 @@
+MannFL AI Windows installer and automatic companion startup (experimental)
+
+This is a source-code changes package, NOT a ready-to-run installer. It includes the earlier project inspector, compact chat, clipboard image, and Mixer tap prototypes, plus a Windows installer workflow and automatic companion launch. Base GitHub commit: 9c0ab7ba3701a520c7445fbbc2180d3752c32879. Merge it into the existing repository, preserving any newer work, and review the changes before committing and pushing. No changes have been pushed.
+
+Build without a local terminal:
+1. Merge the folders into your local repository and push using GitHub Desktop.
+2. On GitHub open Actions > Build MannFL AI Windows installer (experimental) > Run workflow. Wait for the Windows job to finish. If it fails, share the failed step and log.
+3. Download the MannFL-AI-Windows-Installer artifact, unzip it, and run MannFL-AI-Setup.exe. The installer is unsigned and may show a Windows warning. Close FL Studio and any existing MannFL companion before installing. The installer can optionally replace the FL MIDI controller in the default user folder; this option is unchecked. If the earlier controller is already configured, keep your existing ports. If you want the new project inspector and haven't installed its controller, select that option and ensure the path matches your FL user-data folder.
+4. Scan the installed per-user VST3 path in FL Plugin Manager if necessary. Open MannFL AI as a Mixer effect. The plugin should start its bundled companion automatically; use Retry if needed. A Gemini API key and available model remain required; enter them once in AI settings. The key is stored in plaintext in your Windows user profile, is not shown after saving and is never bundled in this archive. An existing .env key in an old checkout may not be available in the installed app; paste it into AI settings if prompted.
+5. Existing loopMIDI or equivalent virtual MIDI ports and FL MIDI setup remain required for reading project metadata. The installer does not include or configure a virtual MIDI driver. The plugin's own Mixer audio tap uses its local connection when explicitly enabled, but requires FL to process the signal.
+
+For future upgrades, choose 'Stop companion for update' under AI settings, then close FL Studio before running the installer. Settings, chats and project files are not intentionally removed. The app is not fully offline; Gemini analysis requires a working internet connection and API access, and usage/quota may incur charges according to your account.
+
+Testing: automated Python suite, mocked clipboard logic, standalone C++ FIFO test, workflow syntax and Python syntax passed locally. The Windows installer, JUCE/VST build, automatic startup, WebView clipboard, FL Studio routing and real Gemini service have NOT been tested in this environment. The GitHub workflow performs its own bundled companion smoke test but real FL Studio testing is still needed.

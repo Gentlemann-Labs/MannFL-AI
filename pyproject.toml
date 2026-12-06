@@ -13,7 +13,7 @@ authors = [{name = "Gentlemann Labs"}]
 dependencies = []
 
 [project.optional-dependencies]
-desktop = ["pywebview>=5.0", "mido>=1.3,<2", "pygame-ce>=2.5.8,<3", "SoundCard>=0.4.4,<1", "numpy>=2,<3"]
+desktop = ["pywebview>=5.0", "mido>=1.3,<2", "pygame-ce>=2.5.8,<3", "SoundCard>=0.4.4,<1", "numpy>=2,<3", "Pillow>=11.2,<14"]
 midi = ["mido>=1.3,<2", "pygame-ce>=2.5.8,<3"]
 
 [project.scripts]
@@ -22,3 +22,4 @@ mannfl-ai-desktop = "mannfl_ai.desktop:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+

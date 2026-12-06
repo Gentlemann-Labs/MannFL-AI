@@ -1,0 +1,7 @@
+# Experimental harmony analysis
+
+When buffered audio is sent from the song-chat interface, the companion examines the same in-memory combined output. It computes a simple spectral pitch-class profile for approximately two-second windows and compares that with major and minor triad templates. It returns up to three candidates per window; the similarity value is a template match, not a calibrated probability. These are rough hints, not confirmed chords, and no key is inferred by this fallback. More complex chords, tuning, drums, instrument harmonics and phase cancellation can lead to wrong or missing candidates. Do not use this for individual-track measurements, transcription, or automated production decisions.
+
+If a working Essentia is already importable, its KeyExtractor is used as an optional candidate key estimator; unavailable or failing Essentia does not interrupt chat. Essentia is neither bundled nor guaranteed to work on Windows or Python 3.13 in this prototype. Basic Pitch has not been integrated. Packaging a compatible runtime and testing the actual models are still required. The current fallback uses NumPy and is not an implementation of either external project.
+
+Ask Gemini to compare the result with what it hears, stating uncertainty, and compare with known chords in FL Studio. Audio and analysis are sent only when you send a message with the audio buffer selected. Capturing the Windows output may include other applications.
