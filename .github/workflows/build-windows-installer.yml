@@ -26,6 +26,7 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm --clean --onedir --windowed `
             --name MannFLAI-Bridge `
+            --icon packaging/mannfl.ico `
             --paths src `
             --collect-all pygame --collect-all soundcard --collect-all mido --collect-all numpy --collect-all PIL `
             --hidden-import mido.backends.pygame --hidden-import pygame.midi --hidden-import soundcard.mediafoundation `
