@@ -60,3 +60,17 @@ def add_exchange(chat_id, question, reply, attachments):
         chat['updated_at']=datetime.now(timezone.utc).isoformat()
         _write(data)
         return chat
+
+
+
+def delete_chat(chat_id):
+    """Delete one chat; return False for a missing ID."""
+    if not isinstance(chat_id, str) or len(chat_id) != 32 or any(c not in '0123456789abcdef' for c in chat_id):
+        raise ValueError('Invalid chat ID')
+    with _lock:
+        data = _load()
+        remaining = [chat for chat in data if chat.get('id') != chat_id]
+        if len(remaining) == len(data):
+            return False
+        _write(remaining)
+        return True

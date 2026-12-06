@@ -8,7 +8,7 @@ from .ai import AIConfigurationError, AIProviderError, generate_reply, get_model
 from .midi_bridge import bridge
 from .references import list_references, get_reference, save_reference
 from .listening import list_outputs, OutputRecorder
-from .chats import list_chats, create_chat, get_chat, add_exchange
+from .chats import list_chats, create_chat, get_chat, add_exchange, delete_chat
 from .screens import capture_fl_window
 from .track_audio import TrackAudioReceiver
 
@@ -126,6 +126,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200,{"image":capture_fl_window()})
             except (UnicodeDecodeError,json.JSONDecodeError,ValueError) as e: self.send_json(400,{"error":str(e)})
             except (RuntimeError,OSError) as e: self.send_json(503,{"error":str(e)})
+            return
+        if path=="/api/v1/chat/delete":
+            try:
+                payload=self.read_body()
+                if not isinstance(payload,dict): raise ValueError('Expected a JSON object')
+                with CHAT_SEND_LOCK:
+                    deleted=delete_chat(payload.get('chat_id'))
+                self.send_json(200 if deleted else 404,{'deleted':deleted} if deleted else {'error':'Chat not found'})
+            except (UnicodeDecodeError,json.JSONDecodeError,ValueError,TypeError) as e: self.send_json(400,{'error':str(e)})
+            except OSError as e: self.send_json(500,{'error':str(e)})
             return
         if path=="/api/v1/chats":
             try:
@@ -300,3 +310,4 @@ def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--port",type=int,default=8765)
     run_server(parser.parse_args().port)
 if __name__=="__main__": main()
+

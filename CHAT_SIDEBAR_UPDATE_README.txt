@@ -1,0 +1,9 @@
+MannFL AI sidebar chat UI and chat deletion
+
+This is a changes-only source package based on the repository default-branch versions of server.py, chats.py and index.html retrieved for this update. Merge into the existing repository, review any newer local changes in GitHub Desktop, commit and push. No repository write has been performed by this package. It intentionally does not include the separate experimental automatic companion-stop update.
+
+The default screen is a larger conversation. The left navigation opens chat, song chats, project context, audio/listening, and AI settings as separate views. The song chat screen provides New chat, selecting a saved chat, and a delete button. Deletion asks for confirmation and removes the selected chat's locally saved text and attachment labels; it does not delete project references, audio or project files. Deleted chat cannot be restored by the app. The rest of the UI retains the one text box, image paste, recorder, Mixer source selection, project/plugin inspector, and AI settings.
+
+Build using the existing GitHub Actions workflow 'Build MannFL AI Windows installer (experimental)' after pushing. Stop the old companion using AI settings and close FL Studio before running the new installer. The Python companion executable needs to be rebuilt because both the dashboard and backend changed. This source package is not a built installer. The VST shell and MIDI controller are not changed by this update.
+
+50 local Python tests passed, including persistence, individual deletion and HTTP origin rejection. JS syntax, unique ID checks and mocked clipboard tests passed. A browser / actual Windows WebView2 / FL Studio visual and interaction check has not been performed in this environment. The Python tests run with local simulated modules; real FL, Gemini and native packaging need user verification.
