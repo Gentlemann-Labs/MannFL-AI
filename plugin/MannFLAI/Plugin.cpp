@@ -180,7 +180,7 @@ private:
         const auto exe = juce::File(local).getChildFile("MannFLAI").getChildFile("Companion").getChildFile("MannFLAI-Bridge.exe");
         if (!exe.existsAsFile()) { finish(missing); return; }
         const std::wstring executable(exe.getFullPathName().toWideCharPointer());
-        std::wstring command = L"\"" + executable + L"\"";
+        std::wstring command = L"\"" + executable + L"\" --managed-by-plugin";
         STARTUPINFOW si{}; si.cb = sizeof(si);
         PROCESS_INFORMATION pi{};
         if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE,
@@ -248,6 +248,7 @@ public:
         startup.begin();
         startTimer(250);
     }
+    ~MannFLEditor() override { processorRef.setCaptureEnabled(false); }
     void paint(juce::Graphics& g) override { g.fillAll(juce::Colour(0xff323735)); }
     void resized() override {
         auto area = getLocalBounds();

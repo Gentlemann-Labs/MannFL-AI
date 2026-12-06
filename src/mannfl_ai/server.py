@@ -11,6 +11,7 @@ from .listening import list_outputs, OutputRecorder
 from .chats import list_chats, create_chat, get_chat, add_exchange, delete_chat
 from .screens import capture_fl_window
 from .track_audio import TrackAudioReceiver
+from .activity import DashboardLeases
 
 MAX_BODY, MAX_TEXT, MAX_HISTORY = 24 * 1024, 4000, 12
 WEB = Path(__file__).parent / "web" / "index.html"
@@ -100,6 +101,15 @@ class Handler(BaseHTTPRequestHandler):
         expected = "http://127.0.0.1:%s" % self.server.server_address[1]
         if origin and origin != expected:
             self.send_json(403,{"error":"Origin is not allowed."}); return
+        if path=="/api/v1/app/session":
+            try:
+                payload=self.read_body()
+                if not isinstance(payload,dict): raise ValueError('Expected a JSON object')
+                leases=getattr(self.server,'dashboard_leases',None)
+                if leases is not None: leases.update(payload.get('token'),payload.get('active'))
+                self.send_json(200,{'accepted':True})
+            except (UnicodeDecodeError,json.JSONDecodeError,ValueError,TypeError) as exc: self.send_json(400,{'error':str(exc)})
+            return
         if path=="/api/v1/app/stop":
             try:
                 self.read_body()
@@ -295,16 +305,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200,{"status":"ok","reply":answer,"model":get_model(),"provider":get_provider()})
     def log_message(self,fmt,*args): print("[MannFL AI] "+fmt%args)
 
-def run_server(port=8765):
+def run_server(port=8765, managed_by_plugin=False):
     if not 1<=port<=65535: raise ValueError("Port must be between 1 and 65535.")
     server=ThreadingHTTPServer(("127.0.0.1",port),Handler)
+    server.dashboard_leases=DashboardLeases() if managed_by_plugin else None
+    watcher_stop=threading.Event()
+    def watch_dashboards():
+        while not watcher_stop.wait(1):
+            if server.dashboard_leases.should_stop():
+                server.shutdown()
+                return
+    if managed_by_plugin:
+        threading.Thread(target=watch_dashboards, name='MannFL-DashboardWatcher', daemon=True).start()
     bridge.start()
     track_receiver.start()
     print(f"MannFL AI running at http://127.0.0.1:{port} | Gemini: {get_model()} | FL Studio: waiting")
     print("Local bridge binds only to 127.0.0.1. Press Ctrl+C to stop.")
     try: server.serve_forever()
     except KeyboardInterrupt: print("\nStopping MannFL AI...")
-    finally: track_receiver.stop(); recorder.stop(); bridge.stop(); server.server_close()
+    finally: watcher_stop.set(); track_receiver.stop(); recorder.stop(); bridge.stop(); server.server_close()
 
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--port",type=int,default=8765)

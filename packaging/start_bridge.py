@@ -33,7 +33,7 @@ def main():
         try:
             # A listening TCP socket makes the bridge single-instance: a
             # second launch cannot bind this port and exits without a popup.
-            run_server()
+            run_server(managed_by_plugin='--managed-by-plugin' in sys.argv)
         except OSError as exc:
             print('Companion could not bind or start:', exc)
             return 1
