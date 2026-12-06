@@ -79,7 +79,7 @@ def save_settings(key=None, model=None):
         raise ValueError("Invalid model name")
     key = key.strip() if key is not None else ""
     model = model.strip() if model is not None else ""
-    if key and not re.fullmatch(r"[A-Za-z0-9_-]{8,512}", key):
+    if key and not re.fullmatch(r"[\x21-\x7e]{1,512}", key):
         raise ValueError("Invalid API key format")
     if model and not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", model):
         raise ValueError("Invalid model name")
@@ -156,6 +156,7 @@ def generate_reply(history: list[dict[str, str]], reference=None, audio=None, me
         raise AIProviderError("No message was provided to Gemini.")
 
     focus_guidance = {
+        "auto": "Follow the user’s goal; use production, mixing, mastering or vocal guidance only where relevant. Ask a concise follow-up if the goal is unclear. Suggest specific reversible actions and listening checks.",
         "production": "Consider arrangement, energy, harmony and musical emotion; suggest concrete alternatives and how to audition them.",
         "mixing": "Consider balance, masking, dynamics and stereo. Suggest reversible, specific FL Studio adjustments and A/B checks; do not claim isolated track levels from a combined mix.",
         "mastering": "Consider overall dynamics, headroom and translation; offer conservative, reversible changes. Do not invent LUFS, true peak or a target requirement.",

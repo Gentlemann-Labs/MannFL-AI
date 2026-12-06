@@ -216,12 +216,22 @@ public:
         addAndMakeVisible(capture);
         capture.setClickingTogglesState(true);
         capture.setToggleState(processorRef.isCaptureEnabled(), juce::dontSendNotification);
-        capture.setButtonText("Send channel audio");
-        capture.setTooltip("Send this insert's audio to the local companion while FL processes it.");
+        capture.setButtonText("Listen");
+        capture.setTooltip("Enable local listening to this mixer insert while FL processes audio.");
         addAndMakeVisible(sourceLabel);
         sourceLabel.setText("ID " + juce::String::toHexString(static_cast<juce::int64>(processorRef.getSourceId())).paddedLeft('0', 8), juce::dontSendNotification);
         sourceLabel.setJustificationType(juce::Justification::centred);
         capture.onClick = [this] { processorRef.setCaptureEnabled(capture.getToggleState()); };
+        // Match the dashboard's subdued FL-inspired palette.
+        for (auto* button : {&capture, &reload}) {
+            button->setColour(juce::TextButton::buttonColourId, juce::Colour(0xff414744));
+            button->setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff91633f));
+            button->setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe7e6df));
+            button->setColour(juce::TextButton::textColourOnId, juce::Colours::white);
+        }
+        sourceLabel.setColour(juce::Label::textColourId, juce::Colour(0xffb6bdb3));
+        sourceLabel.setFont(juce::Font(11.0f));
+        sourceLabel.setTooltip("Match this ID with the mixer source in MannFL AI.");
         addAndMakeVisible(startupStatus);
         startupStatus.setText("Starting MannFL AI...", juce::dontSendNotification);
         reload.setButtonText("Retry");
@@ -238,12 +248,13 @@ public:
         startup.begin();
         startTimer(250);
     }
+    void paint(juce::Graphics& g) override { g.fillAll(juce::Colour(0xff323735)); }
     void resized() override {
         auto area = getLocalBounds();
-        auto top = area.removeFromTop(28);
-        reload.setBounds(top.removeFromRight(100));
-        capture.setBounds(top.removeFromLeft(155));
-        sourceLabel.setBounds(top);
+        auto top = area.removeFromTop(32).reduced(5, 3);
+        reload.setBounds(top.removeFromRight(70));
+        capture.setBounds(top.removeFromLeft(84));
+        sourceLabel.setBounds(top.reduced(4, 0));
         if (startupStatus.isVisible()) startupStatus.setBounds(area.removeFromTop(28));
         browser.setBounds(area);
     }

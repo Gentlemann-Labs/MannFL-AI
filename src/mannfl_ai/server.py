@@ -159,8 +159,8 @@ class Handler(BaseHTTPRequestHandler):
                 p=self.read_body(6*1024*1024)
                 if not isinstance(p,dict): raise ValueError("Expected a JSON object")
                 question,chat_id=validate_message({"text":p.get("text"),"session_id":p.get("chat_id")})
-                focus=p.get('analysis_focus', 'production')
-                if focus not in ('production','mixing','mastering','vocals'): raise ValueError('Invalid analysis focus')
+                focus=p.get('analysis_focus', 'auto')
+                if focus not in ('auto','production','mixing','mastering','vocals'): raise ValueError('Invalid analysis focus')
                 with CHAT_SEND_LOCK:
                     chat=get_chat(chat_id)
                     if chat is None: raise ValueError("Chat not found")

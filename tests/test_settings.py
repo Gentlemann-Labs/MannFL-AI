@@ -20,6 +20,8 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(ai._api_key(),'stored-key-123')
             self.assertEqual(ai.get_model(),'gemini-other')
             self.assertTrue((Path(directory)/'MannFLAI'/'settings.json').exists())
+            ai.save_settings('AQ.example-key.with.dots')
+            self.assertEqual(ai._api_key(),'AQ.example-key.with.dots')
             with self.assertRaises(ValueError): ai.save_settings('bad key')
             with self.assertRaises(ValueError): ai.save_settings('', '../bad-model')
 
